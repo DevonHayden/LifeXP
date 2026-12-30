@@ -1,0 +1,22 @@
+name: Codespace works
+on:
+  push:
+    paths: [".devcontainer/**", "tools/dev.py", ".github/workflows/codespace.yml"]
+  pull_request:
+    paths: [".devcontainer/**", "tools/dev.py", ".github/workflows/codespace.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it the way Codespaces does, including setup
+        run: npx --yes @devcontainers/cli@0 up --workspace-folder .
+      - name: Run every test inside it
+        run: npx --yes @devcontainers/cli@0 exec --workspace-folder . python tools/dev.py test
+      - name: Start the app inside it
+        run: |
+          npx --yes @devcontainers/cli@0 exec --workspace-folder . bash -c '
+            CODESPACES=true python tools/dev.py start & sleep 8
+            curl --fail --silent --show-error -H "Host: test-5173.app.github.dev" http://127.0.0.1:5173/ | grep LifeXP'

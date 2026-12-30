@@ -3,7 +3,20 @@
 Real life as a game. Classes, shifts and everyday tasks become quests that earn
 XP, and missing one costs XP. LifeXP is a working name.
 
-## Get it running
+## Get it running in the browser
+
+GitHub Codespaces gives you a ready-made computer in the browser, so there's
+nothing to install.
+
+1. On the repository page, choose **Code**, then **Codespaces**, then **Create
+   codespace on main**. The first start takes a few minutes, because it runs the
+   setup for you.
+2. In the terminal at the bottom, type `python tools/dev.py test` and press Enter.
+3. Type `python tools/dev.py start` and press Enter. LifeXP opens in a new tab.
+
+Stop the codespace when you finish, so it doesn't use up your free hours.
+
+## Get it running on your own computer
 
 You need [Python](https://www.python.org/downloads/) 3.12 or later,
 [Node.js](https://nodejs.org) 22 or later and [Git](https://git-scm.com). Run

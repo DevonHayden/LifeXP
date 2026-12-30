@@ -72,7 +72,13 @@ def practice() -> None:
 
 
 def start() -> None:
-    run([npm(), "run", "dev", "--", "--open"], WEB)
+    command = [npm(), "run", "dev"]
+    if os.environ.get("CODESPACES") == "true":
+        print("Codespaces will open LifeXP in a browser tab. If it doesn't, open the Ports tab\n"
+              "and choose the globe next to LifeXP. Press Ctrl+C here to stop.")
+    else:
+        command += ["--", "--open"]
+    run(command, WEB)
 
 
 COMMANDS = {"setup": setup, "test": test, "practice": practice, "start": start}

@@ -1,0 +1,20 @@
+{
+  "name": "LifeXP",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "postCreateCommand": "python tools/dev.py setup",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "LifeXP", "onAutoForward": "openBrowserOnce" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"],
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python"
+      }
+    }
+  }
+}

@@ -29,6 +29,7 @@ from rules.plans import Plan
 from rules.player import clean_username
 from rules.quests import NotAllowed, Quest, Result
 from rules.shop import ITEMS, Item
+from rules.starter_logs import STARTER_LOGS
 
 DATABASE_FILE = Path(__file__).resolve().parents[3] / "data" / "lifexp.db"
 HISTORY_LENGTH = 20
@@ -52,6 +53,11 @@ class NewQuest(BaseModel):
     date: date
     start_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     repeat_days: list[Literal[plan_rules.DAYS]] = []
+    titles: int = Field(default=0, ge=0, le=10)
+
+
+class NewQuests(BaseModel):
+    quests: list[NewQuest] = Field(min_length=1, max_length=20)
 
 
 class PlayerResult(StrEnum):
@@ -69,6 +75,10 @@ class SetUsername(BaseModel):
     username: str
 
 
+class SetTitles(BaseModel):
+    titles: list[str]
+
+
 class MoveQuest(BaseModel):
     date: date
 
@@ -82,9 +92,10 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
 
     @app.get("/api/choices")
     def choices() -> dict:
-        """The default activities, and what each rating is worth."""
+        """The default activities and quest logs, and what each rating is worth."""
         return {
             "activities": [asdict(activity) for activity in DEFAULT_ACTIVITIES],
+            "starter_logs": [asdict(log) for log in STARTER_LOGS],
             "ratings": [
                 {"rating": rating, "rank": as_rank(rating), **asdict(reward)}
                 for rating, reward in REWARDS.items()
@@ -117,18 +128,25 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     def add_quest(body: NewQuest) -> dict:
         now = clock()
         with store.open_game() as game:
-            quest = quest_rules.new_quest(
-                Quest(uuid4().hex, body.name, body.rating, body.date, game.time_zone, body.start_time), now
-            )
-            if body.repeat_days:
-                game.save_plan(plan_rules.new_plan(Plan(
-                    quest.id, quest.name, quest.rating, tuple(body.repeat_days), quest.date,
-                    quest.time_zone, quest.start_time,
-                )))
-                create_repeating_quests(game, now)
-            else:
-                game.add_quest(quest)
+            save_new_quest(game, body, now)
+            create_repeating_quests(game, now)
             return describe(game, now)
+
+    @app.post("/api/quests/many")
+    def add_quests(body: NewQuests) -> dict:
+        """Add a whole quest log. If one quest is refused, none are added."""
+        now = clock()
+        with store.open_game() as game:
+            for quest in body.quests:
+                save_new_quest(game, quest, now)
+            create_repeating_quests(game, now)
+            return describe(game, now)
+
+    @app.post("/api/quests/{quest_id}/titles")
+    def set_titles(quest_id: str, body: SetTitles) -> dict:
+        with store.open_game() as game:
+            game.save_titles(quest_rules.name_titles(find(game, quest_id), body.titles))
+            return describe(game, clock())
 
     @app.post("/api/quests/{quest_id}/result")
     def set_result(quest_id: str, body: SetResult) -> dict:
@@ -186,6 +204,22 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     return app
 
 
+def save_new_quest(game: Game, body: NewQuest, now: datetime) -> None:
+    quest = quest_rules.new_quest(Quest(
+        uuid4().hex, body.name, body.rating, body.date, game.time_zone, body.start_time,
+        titles=("",) * body.titles,
+    ), now)
+    if not body.repeat_days:
+        game.add_quest(quest)
+        return
+    if body.titles:
+        raise NotAllowed("Only a one-time quest can have titles to fill in.")
+    game.save_plan(plan_rules.new_plan(Plan(
+        quest.id, quest.name, quest.rating, tuple(body.repeat_days), quest.date,
+        quest.time_zone, quest.start_time,
+    )))
+
+
 def create_repeating_quests(game: Game, now: datetime) -> None:
     today = quest_rules.today_in(game.time_zone, now)
     for plan in game.plans():
@@ -234,6 +268,7 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
             **asdict(REWARDS[quest.rating]),
             "result": entry.result if entry else None,
             "plan_id": quest.plan_id,
+            "titles": quest.titles,
             "days": plans[quest.plan_id].days if quest.plan_id else [],
             "streak": streaks.get(quest.plan_id),
             "can_undo": quest_rules.can_undo(game.ledger, quest, now),

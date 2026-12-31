@@ -6,7 +6,7 @@ const STEPS = {
   level: { target: "level", title: "Your level", text: "Finished quests fill this bar. Full bar, new level. Each level demands more than the last.", next: "character" },
   character: { target: "character", title: "This is you", text: "Today's progress. Your best streak. Your coins. All tracked.", next: "add" },
   add: { target: "add", title: "First assignment", text: "Pick something you will actually do. Choose Add a quest.", action: true, next: "quest" },
-  form: { target: "form", title: "Define the quest", text: "Select an activity or write one. Then set its size. Bigger quests pay more XP. They also cost more to miss. Choose Add quest to confirm.", action: true },
+  form: { target: "form", title: "Define the quest", text: "Select an activity or write one. Then set its size. Bigger quests pay more XP and cost more to miss. No ideas? Open Ready-made log.", action: true },
   quest: { title: "Quest logged", text: "Blue is what you gain. Red is what you lose. Do it in real life, then choose Done. Deadline: the end of the next day.", next: "shop" },
   shop: { target: "nav-shop", title: "Next, the shop", text: "Open it.", action: true },
   characters: { target: "character", within: ".shop", title: "Spend coins here", text: "Change your character at any time. Shirts are below. The wolf costs 300 coins.", next: "home" },

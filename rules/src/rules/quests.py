@@ -12,6 +12,7 @@ from rules.ledger import Entry, Ledger
 from rules.levels import level_for, xp_to_reach
 
 MAX_NAME_LENGTH = 60
+MAX_TITLE_LENGTH = 80
 
 
 class Result(StrEnum):
@@ -35,6 +36,7 @@ class Quest:
     time_zone: str
     start_time: str | None = None
     plan_id: str | None = None  # set when it came from a repeating plan
+    titles: tuple[str, ...] = ()  # blanks to fill in, such as three books to find
 
 
 def today_in(time_zone: str, now: datetime) -> date:
@@ -120,6 +122,16 @@ def move(ledger: Ledger, quest: Quest, new_date: date, now: datetime) -> Quest:
         raise NotAllowed("The time to change this quest has passed.")
     _check_not_in_the_past(new_date, quest.time_zone, now)
     return replace(quest, date=new_date)
+
+
+def name_titles(quest: Quest, titles: Iterable[str]) -> Quest:
+    """Fill in the quest's titles. Any of them can stay blank."""
+    tidy = tuple(" ".join(title.split()) for title in titles)
+    if len(tidy) != len(quest.titles):
+        raise NotAllowed(f"This quest has room for {len(quest.titles)} titles.")
+    if any(len(title) > MAX_TITLE_LENGTH for title in tidy):
+        raise NotAllowed(f"Keep each title to {MAX_TITLE_LENGTH} characters or fewer.")
+    return replace(quest, titles=tidy)
 
 
 def _result_key(ledger: Ledger, quest: Quest) -> str:

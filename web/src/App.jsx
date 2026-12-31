@@ -126,6 +126,8 @@ export default function App({ api = realApi }) {
         ? `${quest.name} logged. Repeats: ${formatDays(quest.repeat_days)}.`
         : `${quest.name} logged for ${formatDate(quest.date)}.`;
     }),
+    onAddMany: (quests) => change(() => api.addMany(quests), () => (intro ? "" : `${plural(quests.length, "quest")} logged. Begin.`)),
+    onTitles: (quest, titles) => change(() => api.setTitles(quest.id, titles), () => "Titles recorded."),
     onResult: (quest, result) => onQuest(quest, () => api.setResult(quest.id, result), (after) => resultMessage(game, after, quest, result)),
     onUndo: (quest) => onQuest(quest, () => api.undo(quest.id), () => `${quest.name} reopened.`),
     onMove: (quest, date) => onQuest(quest, () => api.move(quest.id, date), () => `${quest.name} moved to ${formatDate(date)}.`),

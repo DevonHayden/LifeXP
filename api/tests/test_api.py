@@ -210,3 +210,28 @@ def test_choices_list_the_activities_and_what_ratings_are_worth(client):
     choices = client.get("/api/choices").json()
     assert len(choices["activities"]) == 18
     assert choices["ratings"][3] == {"rating": 4, "rank": "B", "xp_gained": 40, "xp_lost": 20, "coins": 20}
+
+
+def test_a_ready_made_log_is_added_at_once(client):
+    logs = {log["name"]: log for log in client.get("/api/choices").json()["starter_logs"]}
+    picked = [
+        {"name": quest["name"], "rating": quest["rating"], "date": "2027-01-11",
+         "repeat_days": quest["days"], "titles": quest["titles"]}
+        for quest in logs["Book Worm"]["quests"]
+    ]
+    quests = client.post("/api/quests/many", json={"quests": picked}).json()["quests"]
+    today = {quest["name"]: quest for quest in quests if quest["date"] == "2027-01-11"}
+    assert set(today) == {quest["name"] for quest in picked}
+
+    hunt = today["Find 3 new series to read"]
+    assert hunt["titles"] == ["", "", ""]
+    client.post(f"/api/quests/{hunt['id']}/titles", json={"titles": ["Dune", "", " Redwall "]})
+    reopened = client.post("/api/open", json=NEW_YORK).json()["quests"]
+    assert next(quest for quest in reopened if quest["id"] == hunt["id"])["titles"] == ["Dune", "", "Redwall"]
+
+
+def test_a_log_with_a_refused_quest_adds_nothing(client):
+    good = {"name": "Read", "rating": 1, "date": "2027-01-11"}
+    for bad in ({**good, "name": " "}, {**good, "titles": 2, "repeat_days": ["mon"]}):
+        assert client.post("/api/quests/many", json={"quests": [good, bad]}).status_code == 409
+    assert client.post("/api/open", json=NEW_YORK).json()["quests"] == []

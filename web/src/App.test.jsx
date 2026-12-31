@@ -40,6 +40,13 @@ const game = (changes = {}) => ({
 
 const choices = {
   activities: [{ name: "Go to class", category: "School", rating: 3 }],
+  starter_logs: [{
+    name: "Scholar", about: "Attend.", quests: [
+      { name: "Go to class", rating: 3, days: [], ask_days: true, titles: 0 },
+      { name: "Work a shift", rating: 3, days: [], ask_days: false, titles: 0 },
+      { name: "Find 2 books", rating: 2, days: [], ask_days: false, titles: 2 },
+    ],
+  }],
   ratings: [
     { rating: 2, rank: "D", xp_gained: 20, xp_lost: 10, coins: 10 },
     { rating: 3, rank: "C", xp_gained: 30, xp_lost: 15, coins: 15 },
@@ -248,4 +255,37 @@ test("the shop sells what you can afford", async () => {
   fireEvent.click(button("Buy Stripe tee"));
   await says("Stripe tee acquired. In use now.");
   expect(api.buy).toHaveBeenCalledWith("tee");
+});
+
+test("a ready-made log is adjusted, then added at once", async () => {
+  const addMany = vi.fn().mockResolvedValue(game());
+  await start({ addMany });
+  fireEvent.click(button("Add a quest"));
+  fireEvent.click(button("Ready-made log"));
+  fireEvent.click(button(/^Scholar/));
+  // Work a shift is already open in the quest log, so it starts unticked.
+  expect(screen.getByText("Already in your log.")).toBeTruthy();
+  expect(button("Add 2 quests").disabled).toBe(true);
+  expect(screen.getByText("Select days for: Go to class.")).toBeTruthy();
+  fireEvent.click(screen.getAllByLabelText("Tue")[0]);
+  fireEvent.change(screen.getByLabelText("Name for Go to class"), { target: { value: "Calc II" } });
+  fireEvent.click(button("Add 2 quests"));
+  await says("2 quests logged. Begin.");
+  const shared = { date: "2027-01-14", start_time: null };
+  expect(addMany).toHaveBeenCalledWith([
+    { ...shared, name: "Calc II", rating: 3, repeat_days: ["tue"], titles: 0 },
+    { ...shared, name: "Find 2 books", rating: 2, repeat_days: [], titles: 2 },
+  ]);
+  expect(screen.queryByRole("button", { name: "Ready-made log" })).toBeNull();
+});
+
+test("titles can be filled in on the quest", async () => {
+  const hunt = { ...shift, id: "hunt", name: "Find 2 books", titles: ["Dune", ""] };
+  const setTitles = vi.fn().mockResolvedValue(game({ quests: [{ ...hunt, titles: ["Dune", "Redwall"] }] }));
+  await start({ open: vi.fn().mockResolvedValue(game({ quests: [hunt] })), setTitles });
+  fireEvent.change(screen.getByLabelText("Title 2 for Find 2 books"), { target: { value: "Redwall" } });
+  fireEvent.click(button("Save titles"));
+  await says("Titles recorded.");
+  expect(setTitles).toHaveBeenCalledWith("hunt", ["Dune", "Redwall"]);
+  expect(screen.queryByRole("button", { name: "Save titles" })).toBeNull();
 });

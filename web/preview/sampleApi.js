@@ -11,6 +11,15 @@ const ACTIVITIES = [
   ["Hang out with friends", "Social", 2], ["Go to class", "School", 3], ["Study for an hour", "School", 3], ["Take an exam", "School", 5],
   ["Work a shift", "Work", 4], ["Apply for a job", "Work", 3],
 ].map(([name, category, rating]) => ({ name, category, rating }));
+// Copied from rules/src/rules/starter_logs.py.
+const STARTER_LOGS = [
+  {"name": "Book Worm", "about": "Input: pages. Output: a better mind.", "quests": [{"name": "Read for 1 hour", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Study for 1 hour", "rating": 3, "days": ["mon", "tue", "wed", "thu", "fri"], "ask_days": false, "titles": 0}, {"name": "Find 3 new series to read", "rating": 1, "days": [], "ask_days": false, "titles": 3}]},
+  {"name": "Scholar", "about": "Attend. Study. Repeat.", "quests": [{"name": "Go to class", "rating": 3, "days": [], "ask_days": true, "titles": 0}, {"name": "Study for 2 hours", "rating": 4, "days": ["mon", "wed", "sat"], "ask_days": false, "titles": 0}, {"name": "Make a study guide", "rating": 3, "days": [], "ask_days": false, "titles": 0}]},
+  {"name": "Workaholic", "about": "Time converted to money. Efficient.", "quests": [{"name": "Go to work", "rating": 4, "days": [], "ask_days": true, "titles": 0}, {"name": "Pick up overtime", "rating": 4, "days": [], "ask_days": false, "titles": 0}, {"name": "Put money into savings", "rating": 2, "days": [], "ask_days": false, "titles": 0}]},
+  {"name": "Athlete", "about": "Your body is hardware. Maintain it.", "quests": [{"name": "Go to the gym", "rating": 2, "days": ["mon", "wed", "fri"], "ask_days": false, "titles": 0}, {"name": "Go for a walk", "rating": 1, "days": ["tue", "thu", "sat"], "ask_days": false, "titles": 0}, {"name": "Get 8 hours of sleep", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}]},
+  {"name": "Homekeeper", "about": "Disorder detected. Correct it.", "quests": [{"name": "Make your bed", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Do the dishes", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Do laundry", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}, {"name": "Clean your room", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}]},
+  {"name": "Socialite", "about": "Humans require contact. Schedule it.", "quests": [{"name": "Call family", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}, {"name": "Hang out with friends", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Message someone you miss", "rating": 1, "days": [], "ask_days": false, "titles": 0}]},
+];
 const SHOP = [
   ["man", "Male", "character", 0], ["woman", "Female", "character", 0], ["wolf", "Wolf", "character", 300],
   ["hoodie", "Blank hoodie", "top", 0], ["tee", "Stripe tee", "top", 60], ["tank", "Red tank", "top", 90], ["longsleeve", "Green long sleeve", "top", 120],
@@ -43,8 +52,8 @@ export function createSampleApi({ newPlayer }) {
     }
   }
 
-  function addOnce(name, rating, date, start_time) {
-    quests.push({ id: `quest${nextId++}`, name, rating, date, start_time, plan_id: null, result: null });
+  function addOnce(name, rating, date, start_time, titles = 0) {
+    quests.push({ id: `quest${nextId++}`, name, rating, date, start_time, plan_id: null, result: null, titles: Array(titles).fill("") });
   }
 
   if (!newPlayer) {
@@ -74,16 +83,19 @@ export function createSampleApi({ newPlayer }) {
     };
   }
 
+  const add = ({ name, rating, date, start_time, repeat_days, titles }) => (repeat_days.length ? addPlan(name, rating, repeat_days, start_time, date) : addOnce(name, rating, date, start_time, titles));
   const find = (id) => quests.find((quest) => quest.id === id);
   const answer = (change) => async (...values) => { change(...values); return state(); };
   const item = (id) => SHOP.find((other) => other.id === id);
 
   return {
-    choices: async () => ({ activities: ACTIVITIES, ratings: RATINGS }),
+    choices: async () => ({ activities: ACTIVITIES, starter_logs: STARTER_LOGS, ratings: RATINGS }),
     open: answer(() => {}),
     setUsername: answer((username) => { introduction.username = username.trim(); }),
     finishIntro: answer(() => { introduction.intro_done = true; }),
-    add: answer(({ name, rating, date, start_time, repeat_days }) => (repeat_days.length ? addPlan(name, rating, repeat_days, start_time, date) : addOnce(name, rating, date, start_time))),
+    add: answer(add),
+    addMany: answer((quests) => quests.forEach(add)),
+    setTitles: answer((id, titles) => { find(id).titles = titles; }),
     setResult: answer((id, result) => {
       const quest = find(id), reward = RATINGS[quest.rating - 1];
       quest.result = result;

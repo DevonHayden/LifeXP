@@ -4,6 +4,7 @@ For now it's SQLite, a whole database in one file. Moving to an online Postgres
 database means changing this file and nothing else.
 """
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -61,6 +62,7 @@ ALTER TABLE player ADD COLUMN username TEXT;
 ALTER TABLE player ADD COLUMN intro_done INTEGER NOT NULL DEFAULT 0;
 UPDATE player SET intro_done = 1 WHERE EXISTS (SELECT 1 FROM quests);
 """,
+    "ALTER TABLE quests ADD COLUMN titles TEXT NOT NULL DEFAULT '[]';",
 )
 
 
@@ -150,14 +152,17 @@ class Game:
     def add_quest(self, quest: Quest) -> None:
         """Save a new quest. One that's already saved stays as it is."""
         self._connection.execute(
-            "INSERT INTO quests (id, name, rating, date, time_zone, start_time, plan_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO quests (id, name, rating, date, time_zone, start_time, plan_id, titles) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
             (quest.id, quest.name, quest.rating, quest.date.isoformat(), quest.time_zone,
-             quest.start_time, quest.plan_id),
+             quest.start_time, quest.plan_id, json.dumps(quest.titles)),
         )
 
     def save_date(self, quest: Quest) -> None:
         self._connection.execute("UPDATE quests SET date = ? WHERE id = ?", (quest.date.isoformat(), quest.id))
+
+    def save_titles(self, quest: Quest) -> None:
+        self._connection.execute("UPDATE quests SET titles = ? WHERE id = ?", (json.dumps(quest.titles), quest.id))
 
     def delete_quest(self, quest: Quest) -> None:
         self._connection.execute("DELETE FROM quests WHERE id = ?", (quest.id,))
@@ -198,7 +203,7 @@ class Store:
 
 
 def _as_quest(row: sqlite3.Row) -> Quest:
-    return Quest(**{**dict(row), "date": date.fromisoformat(row["date"])})
+    return Quest(**{**dict(row), "date": date.fromisoformat(row["date"]), "titles": tuple(json.loads(row["titles"]))})
 
 
 def _as_plan(row: sqlite3.Row) -> Plan:

@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import AddQuest from "./AddQuest.jsx";
+import StarterLogs from "./StarterLogs.jsx";
 import Icon from "./Icon.jsx";
 import QuestCard from "./QuestCard.jsx";
 import { VIEWS } from "./Rating.jsx";
 import { formatDate } from "./format.js";
 
-export default function QuestLog({ game, choices, busy, onAdd, ...actions }) {
+export default function QuestLog({ game, choices, busy, onAdd, onAddMany, ...actions }) {
   const [adding, setAdding] = useState(false);
+  const [readyMade, setReadyMade] = useState(false);
   const [view, setView] = useState(VIEWS[0]);
   const section = useRef(null);
   const { quests, date } = game;
@@ -20,8 +22,8 @@ export default function QuestLog({ game, choices, busy, onAdd, ...actions }) {
     ["One time", today.filter((quest) => !quest.plan_id)],
   ].filter(([, list]) => list.length);
 
-  async function add(quest) {
-    if (await onAdd(quest)) setAdding(false);
+  async function add(request) {
+    if (await request) setAdding(false);
   }
 
   function handleKeys(event) {
@@ -53,7 +55,17 @@ export default function QuestLog({ game, choices, busy, onAdd, ...actions }) {
         </div>
         <button className="primary" data-tour="add" aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon name="plus" />Add a quest</button>
       </div>
-      {adding && <AddQuest choices={choices} today={date} view={view} busy={busy} onAdd={add} onClose={() => setAdding(false)} />}
+      {adding && (
+        <section className="add-panel" data-tour="form" aria-label="Add quests">
+          <div className="views" role="group" aria-label="What to add">
+            <button aria-pressed={!readyMade} onClick={() => setReadyMade(false)}>One quest</button>
+            <button aria-pressed={readyMade} onClick={() => setReadyMade(true)}>Ready-made log</button>
+          </div>
+          {readyMade
+            ? <StarterLogs choices={choices} quests={quests} today={date} view={view} busy={busy} onAdd={(picked) => add(onAddMany(picked))} onClose={() => setAdding(false)} />
+            : <AddQuest choices={choices} today={date} view={view} busy={busy} onAdd={(quest) => add(onAdd(quest))} onClose={() => setAdding(false)} />}
+        </section>
+      )}
       {groups.map(([title, list]) => (
         <section key={title}><h3>{title}</h3>{cards(list)}</section>
       ))}

@@ -27,7 +27,22 @@ function MoveForm({ quest, today, busy, onMove, onClose }) {
   );
 }
 
-export default function QuestCard({ quest, today, view, busy, onResult, onUndo, onMove, onStop }) {
+/** Blanks to fill in, such as three series to find. They can be saved a few at a time. */
+function Titles({ quest, busy, onTitles }) {
+  const [titles, setTitles] = useState(quest.titles);
+  const changed = titles.join("\n") !== quest.titles.join("\n");
+  return (
+    <form className="titles" onSubmit={(event) => { event.preventDefault(); onTitles(quest, titles); }}>
+      {titles.map((title, index) => (
+        <input key={index} value={title} maxLength={80} placeholder={`Title ${index + 1}`} aria-label={`Title ${index + 1} for ${quest.name}`}
+          onChange={(event) => setTitles(titles.with(index, event.target.value))} />
+      ))}
+      {changed && <button disabled={busy}>Save titles</button>}
+    </form>
+  );
+}
+
+export default function QuestCard({ quest, today, view, busy, onTitles, onResult, onUndo, onMove, onStop }) {
   const [open, setOpen] = useState(null); // null, "options", "move" or "stop"
   const { name } = quest;
   const toggle = () => setOpen(open ? null : "options");
@@ -49,6 +64,8 @@ export default function QuestCard({ quest, today, view, busy, onResult, onUndo, 
         <span className="loss">−{quest.xp_lost} XP if missed</span>
         <span className="coins">+{plural(quest.coins, "coin")}</span>
       </p>
+
+      {quest.titles?.length > 0 && <Titles key={quest.titles.join("\n")} quest={quest} busy={busy} onTitles={onTitles} />}
 
       {quest.result ? (
         <div className="actions">

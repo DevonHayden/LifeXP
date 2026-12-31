@@ -7,7 +7,7 @@ function Item({ item, player, busy, onBuy, onUse }) {
   const character = item.kind === "character" ? item.id : player.character === "wolf" ? "man" : player.character;
   const missing = item.price - player.coins;
   return (
-    <li className={`item item-${item.kind}`}>
+    <li className={`item item-${item.kind}`} data-tour={item.id}>
       <div className="picture"><Avatar character={character} top={item.kind === "top" ? item.id : player.top} /></div>
       <h4>{item.name}</h4>
       <p>{item.price ? <><Coin /> {item.price}</> : "Free"}</p>
@@ -23,7 +23,7 @@ export default function Shop({ game, ...actions }) {
   return (
     <section className="shop">
       {SECTIONS.map(([kind, title]) => (
-        <section key={kind} data-tour={kind}>
+        <section key={kind}>
           <h2>{title}</h2>
           {kind === "top" && game.player.character === "wolf" && <p>The wolf does not wear shirts. They return when you switch back.</p>}
           <ul>{game.shop.filter((item) => item.kind === kind).map((item) => <Item key={item.id} item={item} player={game.player} {...actions} />)}</ul>

@@ -16,10 +16,11 @@ The Python server. It saves the game and asks `rules` what should happen.
 | `POST /api/quests/{id}/move` | Gives an open quest a new `date` |
 | `POST /api/plans/{id}/stop` | Stops a quest repeating after today |
 | `POST /api/shop/{item}/buy` | Spends coins on an item and starts using it |
+| `POST /api/items/payday/use` | Doubles the XP of quests finished in the next 24 hours |
 | `POST /api/shop/{item}/use` | Switches to an item the player owns |
 
 Every `POST` answers with the whole updated game: the quests, each with its streak
-if it repeats, the player, the shop and the latest history. Sending a result twice counts
+if it repeats, the player, the shop, the badges and the latest history. Sending a result twice counts
 once. A change the rules refuse returns 409, with the reason in `detail`.
 
 There are no accounts yet, so the server only listens on the computer it runs on.

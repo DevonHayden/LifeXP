@@ -7,9 +7,11 @@ from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 from rules.balance import reward_for
+from rules.content import problem_with
 from rules.deadlines import is_past_deadline
 from rules.ledger import Entry, Ledger
 from rules.levels import level_for, xp_to_reach
+from rules.payday import active_until
 
 MAX_NAME_LENGTH = 60
 MAX_TITLE_LENGTH = 80
@@ -50,6 +52,7 @@ def new_quest(quest: Quest, now: datetime) -> Quest:
         raise NotAllowed("Give the quest a name.")
     if len(name) > MAX_NAME_LENGTH:
         raise NotAllowed(f"Keep the name to {MAX_NAME_LENGTH} characters or fewer.")
+    _check_words(name)
     reward_for(quest.rating)  # raises an error if the rating isn't 1 to 5
     _check_not_in_the_past(quest.date, quest.time_zone, now)
     return replace(quest, name=name)
@@ -74,7 +77,7 @@ def settle(ledger: Ledger, quest: Quest, result: Result, now: datetime) -> Entry
 
     reward = reward_for(quest.rating)
     if result is Result.DONE:
-        xp, coins = reward.xp_gained, reward.coins
+        xp, coins = reward.xp_gained * (2 if active_until(ledger, now) else 1), reward.coins
     elif result is Result.MISSED:
         xp, coins = -_xp_loss(ledger.total_xp, reward.xp_lost), 0
     else:
@@ -131,6 +134,8 @@ def name_titles(quest: Quest, titles: Iterable[str]) -> Quest:
         raise NotAllowed(f"This quest has room for {len(quest.titles)} titles.")
     if any(len(title) > MAX_TITLE_LENGTH for title in tidy):
         raise NotAllowed(f"Keep each title to {MAX_TITLE_LENGTH} characters or fewer.")
+    for title in tidy:
+        _check_words(title)
     return replace(quest, titles=tidy)
 
 
@@ -144,6 +149,11 @@ def _result_key(ledger: Ledger, quest: Quest) -> str:
 
 def _undo_key(result_key: str) -> str:
     return f"undo:{result_key}"
+
+
+def _check_words(text: str) -> None:
+    if problem := problem_with(text):
+        raise NotAllowed(problem)
 
 
 def _check_not_in_the_past(day: date, time_zone: str, now: datetime) -> None:

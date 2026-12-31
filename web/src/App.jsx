@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Badges from "./Badges.jsx";
 import Hero from "./Hero.jsx";
 import Icon, { Coin } from "./Icon.jsx";
 import Intro from "./Intro.jsx";
@@ -8,7 +9,7 @@ import Tour from "./Tour.jsx";
 import { api as realApi } from "./api.js";
 import { formatDate, formatDays, plural, signed } from "./format.js";
 
-const PAGES = [["home", "Home"], ["shop", "Shop"]];
+const PAGES = [["home", "Home"], ["shop", "Shop"], ["badges", "Badges"]];
 
 function resultMessage(before, after, quest, result) {
   if (after.player.level > before.player.level) return `Level up. You are now level ${after.player.level}.`;
@@ -54,8 +55,10 @@ export default function App({ api = realApi }) {
     setBusy(true);
     try {
       const after = await request();
+      const had = new Set(game.badges.filter((badge) => badge.earned).map((badge) => badge.id));
+      const badges = after.badges.filter((badge) => badge.earned && !had.has(badge.id)).map((badge) => badge.name);
       setGame(after);
-      setMessage(describe(after));
+      setMessage([describe(after), badges.length && `Badge earned: ${badges.join(", ")}.`].filter(Boolean).join(" "));
       return true;
     } catch (problem) {
       setMessage(problem.message);
@@ -167,18 +170,20 @@ export default function App({ api = realApi }) {
 
       <main>
         <header>
-          <h1>{page === "home" ? "Home" : "Shop"}</h1>
+          <h1>{PAGES.find(([id]) => id === page)[1]}</h1>
           <p className="wallet"><Coin /> {player.coins}<span className="sr"> coins</span></p>
         </header>
         {/* Phones stack these. Computers put the player on the left, beside either page. */}
         <div className={`columns on-${page}`}>
-          <Hero player={player} busy={busy} done={today.filter((quest) => quest.result === "done").length} total={today.length} />
+          <Hero player={player} doubleUntil={game.payday.active_until} done={today.filter((quest) => quest.result === "done").length} total={today.length} />
           <div>
             {page === "home" ? (
               <>
                 <QuestLog game={game} choices={choices} busy={busy} {...questActions} />
                 <History entries={game.history} />
               </>
+            ) : page === "badges" ? (
+              <Badges game={game} busy={busy} onUsePayday={() => change(api.usePayday, () => "Payday! active. All XP doubled for 24 hours.")} />
             ) : (
               <Shop game={game} busy={busy}
                 onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} acquired. In use now.`)}

@@ -35,6 +35,8 @@ const game = (changes = {}) => ({
   just_missed: [],
   player,
   shop,
+  badges: [{ id: "online", name: "Online", about: "Finish your first quest.", goal: 1, progress: 0, earned: false, icon: "check" }],
+  payday: { ready: 0, active_until: null, days_to_next: 3 },
   ...changes,
 });
 
@@ -118,7 +120,8 @@ test("a common activity fills in the name and rating", async () => {
   const api = await start({ add: vi.fn().mockResolvedValue(game()) });
   fireEvent.click(button("Add a quest"));
   fireEvent.change(screen.getByLabelText("Common activities"), { target: { value: "Go to class" } });
-  fireEvent.change(screen.getByLabelText("Time, if it has one"), { target: { value: "09:30" } });
+  fireEvent.change(screen.getByLabelText("Hour"), { target: { value: "9" } });
+  fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "30" } });
   fireEvent.click(button("Add quest"));
   await says("Go to class logged for Thursday, January 14.");
   expect(api.add).toHaveBeenCalledWith({ name: "Go to class", rating: 3, date: "2027-01-14", start_time: "09:30", repeat_days: [] });
@@ -214,18 +217,25 @@ test("a new player is greeted, names themselves and is guided to a first quest",
   expect(screen.getByText(/Welcome, Night Owl/)).toBeTruthy();
   fireEvent.click(button("Enter LifeXP"));
 
+  // Nothing is explained until the player clicks the part that flashes.
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  fireEvent.click(button("Select your level"));
   fireEvent.click(button("Next"));
   fireEvent.click(button("Shop")); // not yet: the tour only lets its own step be used
   expect(screen.getByText("Quest log")).toBeTruthy();
+  fireEvent.click(button("Select your character"));
   fireEvent.click(button("Next"));
-  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
   fireEvent.click(button("Add a quest"));
   await screen.findByRole("dialog", { name: "Define the quest" });
   fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Work a shift" } });
   fireEvent.click(button("Add quest"));
-  await screen.findByRole("dialog", { name: "Quest logged" });
+  fireEvent.click(await screen.findByRole("button", { name: "Select your quest" }));
   fireEvent.click(button("Next"));
   fireEvent.click(button("Shop"));
+  fireEvent.click(button("Select the wolf"));
+  fireEvent.click(button("Next"));
+  fireEvent.click(button("Badges"));
+  fireEvent.click(button("Select Payday!"));
   fireEvent.click(button("Next"));
   fireEvent.click(button("Home"));
   fireEvent.click(button("Start playing"));
@@ -235,7 +245,7 @@ test("a new player is greeted, names themselves and is guided to a first quest",
 
 test("a player who left partway goes back to the tour", async () => {
   await start({ open: vi.fn().mockResolvedValue(game({ player: { ...newPlayer, username: "Night Owl" } })) });
-  expect(screen.getByRole("dialog", { name: "Your level" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Select your level" })).toBeTruthy();
 });
 
 test("the introduction can be replayed and left at any time", async () => {
@@ -266,7 +276,7 @@ test("a ready-made log is adjusted, then added at once", async () => {
   // Work a shift is already open in the quest log, so it starts unticked.
   expect(screen.getByText("Already in your log.")).toBeTruthy();
   expect(button("Add 2 quests").disabled).toBe(true);
-  expect(screen.getByText("Select days for: Go to class.")).toBeTruthy();
+  expect(screen.getByText("Choose days for: Go to class.")).toBeTruthy();
   fireEvent.click(screen.getAllByLabelText("Tue")[0]);
   fireEvent.change(screen.getByLabelText("Name for Go to class"), { target: { value: "Calc II" } });
   fireEvent.click(button("Add 2 quests"));
@@ -288,4 +298,39 @@ test("titles can be filled in on the quest", async () => {
   await says("Titles recorded.");
   expect(setTitles).toHaveBeenCalledWith("hunt", ["Dune", "Redwall"]);
   expect(screen.queryByRole("button", { name: "Save titles" })).toBeNull();
+});
+
+test("a time can be picked from the lists or typed", async () => {
+  const api = await start({ add: vi.fn().mockResolvedValue(game()) });
+  fireEvent.click(button("Add a quest"));
+  const hour = screen.getByLabelText("Hour"), minutes = screen.getByLabelText("Minutes");
+  expect([hour.placeholder, minutes.placeholder, button(/^AM/).textContent]).toEqual(["--", "--", "AM"]);
+  fireEvent.click(button("Choose a time"));
+  fireEvent.click(within(screen.getByRole("group", { name: "Hours" })).getByText("05"));
+  fireEvent.click(button("PM"));
+  expect([hour.value, minutes.value]).toEqual(["05", "00"]);
+  // Typing 17 means 5 PM.
+  fireEvent.change(hour, { target: { value: "17" } });
+  fireEvent.blur(hour);
+  expect(hour.value).toBe("05");
+  fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Shift" } });
+  fireEvent.click(button("Add quest"));
+  await waitFor(() => expect(api.add.mock.calls[0][0].start_time).toBe("17:00"));
+});
+
+test("badges are announced, and Payday! can be used", async () => {
+  const badges = [{ ...game().badges[0], progress: 1, earned: true }];
+  const payday = { ready: 1, active_until: null, days_to_next: 10 };
+  const api = await start({
+    setResult: vi.fn().mockResolvedValue(game({ badges, payday })),
+    usePayday: vi.fn().mockResolvedValue(game({ badges, payday: { ...payday, ready: 0, active_until: "2027-01-15T22:00:00Z" } })),
+  });
+  fireEvent.click(button("Finish Work a shift"));
+  await says("Work a shift complete. +40 XP. +20 coins. Badge earned: Online.");
+  fireEvent.click(button("Badges"));
+  expect(screen.getByText("1 of 1 earned.")).toBeTruthy();
+  fireEvent.click(button("Use Payday!"));
+  await says("Payday! active. All XP doubled for 24 hours.");
+  expect(button("Active").disabled).toBe(true);
+  expect(api.usePayday).toHaveBeenCalledOnce();
 });

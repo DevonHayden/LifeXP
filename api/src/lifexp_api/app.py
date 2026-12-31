@@ -18,6 +18,8 @@ from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, Field
 
 from lifexp_api.store import Game, Store
+from rules import badges as badge_rules
+from rules import payday
 from rules import plans as plan_rules
 from rules import quests as quest_rules
 from rules import shop as shop_rules
@@ -201,7 +203,34 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
             game.use_item(item.kind, item.id)
             return describe(game, clock())
 
+    @app.post("/api/items/payday/use")
+    def use_payday() -> dict:
+        now = clock()
+        with store.open_game() as game:
+            badge_rules.use_payday(game.ledger, badge_progress(game)["work"], now)
+            return describe(game, now)
+
     return app
+
+
+def results_by_plan(game: Game) -> dict[str, list[str | None]]:
+    """Each repeating quest's results, oldest first."""
+    results = {plan.id: [] for plan in game.plans()}
+    # Ids end in the planned date, so moving a quest doesn't change its place.
+    for quest in sorted(game.quests(), key=lambda quest: quest.id):
+        if quest.plan_id in results:
+            entry = quest_rules.outcome(game.ledger, quest)
+            results[quest.plan_id].append(entry and entry.result)
+    return results
+
+
+def badge_progress(game: Game) -> dict[str, int]:
+    done = [
+        quest for quest in game.quests()
+        if (entry := quest_rules.outcome(game.ledger, quest)) and entry.result == Result.DONE
+    ]
+    best = max(map(badge_rules.best_streak, results_by_plan(game).values()), default=0)
+    return badge_rules.progress(game.ledger, done, best)
 
 
 def save_new_quest(game: Game, body: NewQuest, now: datetime) -> None:
@@ -245,15 +274,8 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
     today = quest_rules.today_in(game.time_zone, now)
     results = {quest: quest_rules.outcome(game.ledger, quest) for quest in game.quests()}
     plans = {plan.id: plan for plan in game.plans()}
-    streaks = {
-        plan_id: plan_rules.streak(
-            entry and entry.result
-            # Ids end in the planned date, so moving a quest doesn't change its place.
-            for quest, entry in sorted(results.items(), key=lambda item: item[0].id)
-            if quest.plan_id == plan_id
-        )
-        for plan_id in plans
-    }
+    streaks = {plan_id: plan_rules.streak(past) for plan_id, past in results_by_plan(game).items()}
+    double_until = payday.active_until(game.ledger, now)
     quests = []
     for quest, entry in results.items():
         if entry is not None and quest.date < today - timedelta(days=1):
@@ -266,6 +288,7 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
             "rating": quest.rating,
             "rank": as_rank(quest.rating),
             **asdict(REWARDS[quest.rating]),
+            "xp_gained": REWARDS[quest.rating].xp_gained * (2 if double_until else 1),
             "result": entry.result if entry else None,
             "plan_id": quest.plan_id,
             "titles": quest.titles,
@@ -277,6 +300,7 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
     xp = game.ledger.total_xp
     level = level_for(xp)
     look = game.look
+    progress = badge_progress(game)
     return {
         "date": today,
         "quests": quests,
@@ -297,6 +321,15 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
             {**asdict(item), "owned": shop_rules.owns(game.ledger, item), "in_use": look[item.kind] == item.id}
             for item in ITEMS.values()
         ],
+        "badges": [
+            {**asdict(badge), "progress": min(progress[badge.counts], badge.goal), "earned": progress[badge.counts] >= badge.goal}
+            for badge in badge_rules.BADGES
+        ],
+        "payday": {
+            "ready": payday.ready(game.ledger, progress["work"]),
+            "active_until": double_until,
+            "days_to_next": payday.WORK_DAYS_NEEDED - progress["work"] % payday.WORK_DAYS_NEEDED,
+        },
     }
 
 

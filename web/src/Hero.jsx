@@ -1,4 +1,5 @@
 import Avatar from "./Avatar.jsx";
+import { endsAt } from "./Badges.jsx";
 import { Coin, Flame } from "./Icon.jsx";
 
 function LevelBar({ player }) {
@@ -13,11 +14,12 @@ function LevelBar({ player }) {
   );
 }
 
-export default function Hero({ player, done, total }) {
+export default function Hero({ player, doubleUntil, done, total }) {
   return (
     <section className="hero" aria-label="Player">
       {player.username && <p className="username">{player.username}</p>}
       <LevelBar player={player} />
+      {doubleUntil && <p className="double">Double XP until {endsAt(doubleUntil)}</p>}
       <div className="stage" data-tour="character">
         <Avatar character={player.character} top={player.top} />
         <dl>

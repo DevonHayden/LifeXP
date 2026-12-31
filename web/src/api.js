@@ -26,5 +26,6 @@ export const api = {
   stopRepeating: (planId) => call(`plans/${planId}/stop`, {}),
   buy: (itemId) => call(`shop/${itemId}/buy`, {}),
   use: (itemId) => call(`shop/${itemId}/use`, {}),
+  usePayday: () => call("items/payday/use", {}),
   move: (id, date) => call(`quests/${id}/move`, { date }),
 };

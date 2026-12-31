@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Rating from "./Rating.jsx";
+import TimePicker from "./TimePicker.jsx";
 import { DAYS } from "./format.js";
 
 export default function AddQuest({ choices, today, view, busy, onAdd, onClose }) {
@@ -63,12 +64,9 @@ export default function AddQuest({ choices, today, view, busy, onAdd, onClose })
         {repeats ? "Starting" : "Date"}
         <input type="date" value={date} min={today} required onChange={(event) => setDate(event.target.value)} />
       </label>
-      <label>
-        Time, if it has one
-        <input type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-      </label>
+      <TimePicker label="Time, if it has one" onChange={setTime} />
       <fieldset className="wide">
-        <legend>How big is it?</legend>
+        <legend>Rank your quest</legend>
         {choices.ratings.map((option) => (
           <label className="chip" key={option.rating}>
             <input type="radio" name="rating" checked={option.rating === rating} onChange={() => setRating(option.rating)} />

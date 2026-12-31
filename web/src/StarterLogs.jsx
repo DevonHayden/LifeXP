@@ -3,7 +3,7 @@ import { DAYS, formatDays, plural } from "./format.js";
 
 const isOpen = (quests, name) => quests.some((quest) => !quest.result && quest.name.toLowerCase() === name.toLowerCase());
 
-function size({ rating, rank, xp_gained, xp_lost }, view) {
+function worth({ rating, rank, xp_gained, xp_lost }, view) {
   return `${view === "Stars" ? plural(rating, "star") : rank}: +${xp_gained} XP, −${xp_lost} if missed`;
 }
 
@@ -21,12 +21,12 @@ function Row({ row, ratings, view, onChange }) {
       {!row.picked && row.logged && <p className="hint">Already in your log.</p>}
       {row.picked && (
         <>
-          <select value={row.rating} aria-label={`Size of ${row.original}`} onChange={(event) => onChange({ rating: Number(event.target.value) })}>
-            {ratings.map((option) => <option key={option.rating} value={option.rating}>{size(option, view)}</option>)}
+          <select value={row.rating} aria-label={`Rank of ${row.original}`} onChange={(event) => onChange({ rating: Number(event.target.value) })}>
+            {ratings.map((option) => <option key={option.rating} value={option.rating}>{worth(option, view)}</option>)}
           </select>
-          {row.titles ? <p className="hint">One time. Enter {row.titles} titles on the quest itself.</p> : (
+          {row.titles ? <p className="hint">One time. You'll fill in {row.titles} titles on the quest.</p> : (
             <fieldset>
-              <legend>{row.days.length ? `Repeats: ${formatDays(ordered)}` : row.ask_days ? "Select your days" : "One time"}</legend>
+              <legend>{row.days.length ? `Repeats: ${formatDays(ordered)}` : row.ask_days ? "Choose your days" : "One time"}</legend>
               {DAYS.map(([id, label]) => (
                 <label className="chip day" key={id}><input type="checkbox" checked={row.days.includes(id)} onChange={() => toggleDay(id)} />{label}</label>
               ))}
@@ -59,7 +59,7 @@ function EditLog({ log, choices, quests, today, view, busy, onAdd, onBack }) {
     <form className="edit-log" onSubmit={submit} aria-label={log.name}>
       <div>
         <h3 ref={heading} tabIndex={-1}>{log.name}</h3>
-        <p className="hint">Untick what does not apply. Change the rest.</p>
+        <p className="hint">Untick what doesn't fit, and change the rest.</p>
       </div>
       <ul>
         {rows.map((row, index) => (
@@ -70,7 +70,7 @@ function EditLog({ log, choices, quests, today, view, busy, onAdd, onBack }) {
         Starting
         <input type="date" value={start} min={today} required onChange={(event) => setStart(event.target.value)} />
       </label>
-      {needsDays.length > 0 && <p className="hint needs">Select days for: {needsDays.map((row) => row.name || row.original).join(", ")}.</p>}
+      {needsDays.length > 0 && <p className="hint needs">Choose days for: {needsDays.map((row) => row.name || row.original).join(", ")}.</p>}
       <div className="form-end">
         <button className="primary" disabled={busy || !ready}>{picked.length ? `Add ${plural(picked.length, "quest")}` : "Add quests"}</button>
         <button type="button" onClick={onBack}>Other logs</button>
@@ -84,7 +84,7 @@ export default function StarterLogs({ choices, onClose, ...rest }) {
   if (log) return <EditLog log={log} choices={choices} onBack={() => setLog(null)} {...rest} />;
   return (
     <div className="edit-log">
-      <p className="hint">Select what resembles your life. You can change it before anything is added.</p>
+      <p className="hint">Pick the one that sounds like you. You can change anything before you add it.</p>
       <ul className="logs">
         {choices.starter_logs.map((option) => (
           <li key={option.name}>

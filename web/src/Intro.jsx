@@ -7,7 +7,7 @@ import Rating from "./Rating.jsx";
 // Add, remove or reorder slides here.
 const SLIDES = [
   {
-    text: "Your life produces data. Until now, it was wasted. Classes, shifts and chores are now quests.",
+    text: "Everything you do has value. No one was keeping score. I am. Classes, shifts and chores are now quests.",
     picture: <div className="sample"><Rating rating={3} rank="C" view="Ranks" /><b>Go to class</b><b className="streak"><Flame />4</b></div>,
   },
   {

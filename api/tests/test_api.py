@@ -235,3 +235,32 @@ def test_a_log_with_a_refused_quest_adds_nothing(client):
     for bad in ({**good, "name": " "}, {**good, "titles": 2, "repeat_days": ["mon"]}):
         assert client.post("/api/quests/many", json={"quests": [good, bad]}).status_code == 409
     assert client.post("/api/open", json=NEW_YORK).json()["quests"] == []
+
+
+def test_ten_days_of_work_earn_a_payday_that_doubles_xp(client, clock):
+    refused = client.post("/api/items/payday/use")
+    assert refused.status_code == 409
+    for day in range(10):
+        answer = set_result(client, add(client, name=f"Go to work {day}", date=f"2027-01-{11 + day}")).json()
+        clock.now += timedelta(days=1)
+    badge = next(badge for badge in answer["badges"] if badge["id"] == "payday")
+    assert badge["earned"] and answer["payday"]["ready"] == 1
+
+    answer = client.post("/api/items/payday/use").json()
+    assert answer["payday"]["ready"] == 0 and answer["payday"]["active_until"]
+    quest = add(client, name="Read", rating=2, date="2027-01-21")
+    before = answer["player"]["xp"]
+    assert quest["xp_gained"] == 40
+    assert set_result(client, quest).json()["player"]["xp"] == before + 40
+
+
+def test_blocked_words_are_refused_everywhere(client):
+    import codecs
+    bad = codecs.decode("shpx", "rot13")
+    quest = {"name": bad, "rating": 1, "date": "2027-01-11"}
+    assert client.post("/api/username", json={"username": bad}).status_code == 409
+    assert client.post("/api/quests", json=quest).status_code == 409
+    assert client.post("/api/quests", json={**quest, "repeat_days": ["mon"]}).status_code == 409
+    assert client.post("/api/quests/many", json={"quests": [quest]}).status_code == 409
+    hunt = add(client, name="Find a book", titles=1)
+    assert client.post(f"/api/quests/{hunt['id']}/titles", json={"titles": [bad]}).status_code == 409

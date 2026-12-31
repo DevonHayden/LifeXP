@@ -26,34 +26,34 @@ class StarterLog:
 
 
 STARTER_LOGS = (
-    StarterLog("Book Worm", "Input: pages. Output: a better mind.", (
+    StarterLog("Book Worm", "One more chapter. Then one more after that.", (
         StarterQuest("Read for 1 hour", 2, EVERY_DAY),
         StarterQuest("Study for 1 hour", 3, WEEKDAYS),
         StarterQuest("Find 3 new series to read", 1, titles=3),
     )),
-    StarterLog("Scholar", "Attend. Study. Repeat.", (
+    StarterLog("Scholar", "Future you is already saying thanks.", (
         StarterQuest("Go to class", 3, ask_days=True),
         StarterQuest("Study for 2 hours", 4, ("mon", "wed", "sat")),
         StarterQuest("Make a study guide", 3),
     )),
-    StarterLog("Workaholic", "Time converted to money. Efficient.", (
+    StarterLog("Workaholic", "Clock in. Stack up. Cash out.", (
         StarterQuest("Go to work", 4, ask_days=True),
         StarterQuest("Pick up overtime", 4),
         StarterQuest("Put money into savings", 2),
     )),
-    StarterLog("Athlete", "Your body is hardware. Maintain it.", (
+    StarterLog("Athlete", "Show up today. Be stronger next week.", (
         StarterQuest("Go to the gym", 2, ("mon", "wed", "fri")),
         StarterQuest("Go for a walk", 1, ("tue", "thu", "sat")),
         StarterQuest("Get 8 hours of sleep", 2, EVERY_DAY),
     )),
-    StarterLog("King of My Castle", "Disorder detected. Rule it.", (
+    StarterLog("King of My Castle", "Your castle, your rules, your dishes.", (
         StarterQuest("Cook a meal", 2, EVERY_DAY),
         StarterQuest("Do the dishes", 1, EVERY_DAY),
         StarterQuest("Journal", 1, EVERY_DAY),
         StarterQuest("Clean your room", 2, ("sat",)),
         StarterQuest("Fold clothes", 1, ("sun",)),
     )),
-    StarterLog("Socialite", "Humans require contact. Schedule it.", (
+    StarterLog("Socialite", "Text them back. Yes, today.", (
         StarterQuest("Call family", 1, ("sun",)),
         StarterQuest("Hang out with friends", 2, ("sat",)),
         StarterQuest("Message someone you miss", 1),

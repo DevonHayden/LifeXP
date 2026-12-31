@@ -13,6 +13,10 @@ LifeXP speaks as a calm machine: short, flat, exact statements with a little dry
 confidence. "Complete quests. Gain XP." and "2 quests missed. −25 XP. Noted."
 It never threatens the player. Buttons, labels and error messages stay plain, so
 they're clear at a glance. Don't use names or quotes from films.
+The ready-made quest logs are the exception: their lines are warm and playful.
+
+Anything a player types and saves goes through `rules/content.py`, which refuses
+racist and inappropriate words.
 
 ## Keeping the parts separate
 

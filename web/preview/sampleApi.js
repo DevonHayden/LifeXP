@@ -2,6 +2,7 @@
 // only live in the open tab. It copies the main rules and skips the rest: the real
 // ones are in the rules folder.
 import { addDays } from "../src/format.js";
+import { check } from "./content.js";
 
 const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const RATINGS = [["E", 10, 5], ["D", 20, 10], ["C", 30, 15], ["B", 40, 20], ["A", 60, 30]]
@@ -13,17 +14,37 @@ const ACTIVITIES = [
 ].map(([name, category, rating]) => ({ name, category, rating }));
 // Copied from rules/src/rules/starter_logs.py.
 const STARTER_LOGS = [
-  {"name": "Book Worm", "about": "Input: pages. Output: a better mind.", "quests": [{"name": "Read for 1 hour", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Study for 1 hour", "rating": 3, "days": ["mon", "tue", "wed", "thu", "fri"], "ask_days": false, "titles": 0}, {"name": "Find 3 new series to read", "rating": 1, "days": [], "ask_days": false, "titles": 3}]},
-  {"name": "Scholar", "about": "Attend. Study. Repeat.", "quests": [{"name": "Go to class", "rating": 3, "days": [], "ask_days": true, "titles": 0}, {"name": "Study for 2 hours", "rating": 4, "days": ["mon", "wed", "sat"], "ask_days": false, "titles": 0}, {"name": "Make a study guide", "rating": 3, "days": [], "ask_days": false, "titles": 0}]},
-  {"name": "Workaholic", "about": "Time converted to money. Efficient.", "quests": [{"name": "Go to work", "rating": 4, "days": [], "ask_days": true, "titles": 0}, {"name": "Pick up overtime", "rating": 4, "days": [], "ask_days": false, "titles": 0}, {"name": "Put money into savings", "rating": 2, "days": [], "ask_days": false, "titles": 0}]},
-  {"name": "Athlete", "about": "Your body is hardware. Maintain it.", "quests": [{"name": "Go to the gym", "rating": 2, "days": ["mon", "wed", "fri"], "ask_days": false, "titles": 0}, {"name": "Go for a walk", "rating": 1, "days": ["tue", "thu", "sat"], "ask_days": false, "titles": 0}, {"name": "Get 8 hours of sleep", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}]},
-  {"name": "King of My Castle", "about": "Disorder detected. Rule it.", "quests": [{"name": "Cook a meal", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Do the dishes", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Journal", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Clean your room", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Fold clothes", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}]},
-  {"name": "Socialite", "about": "Humans require contact. Schedule it.", "quests": [{"name": "Call family", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}, {"name": "Hang out with friends", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Message someone you miss", "rating": 1, "days": [], "ask_days": false, "titles": 0}]},
+  {"name": "Book Worm", "about": "One more chapter. Then one more after that.", "quests": [{"name": "Read for 1 hour", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Study for 1 hour", "rating": 3, "days": ["mon", "tue", "wed", "thu", "fri"], "ask_days": false, "titles": 0}, {"name": "Find 3 new series to read", "rating": 1, "days": [], "ask_days": false, "titles": 3}]},
+  {"name": "Scholar", "about": "Future you is already saying thanks.", "quests": [{"name": "Go to class", "rating": 3, "days": [], "ask_days": true, "titles": 0}, {"name": "Study for 2 hours", "rating": 4, "days": ["mon", "wed", "sat"], "ask_days": false, "titles": 0}, {"name": "Make a study guide", "rating": 3, "days": [], "ask_days": false, "titles": 0}]},
+  {"name": "Workaholic", "about": "Clock in. Stack up. Cash out.", "quests": [{"name": "Go to work", "rating": 4, "days": [], "ask_days": true, "titles": 0}, {"name": "Pick up overtime", "rating": 4, "days": [], "ask_days": false, "titles": 0}, {"name": "Put money into savings", "rating": 2, "days": [], "ask_days": false, "titles": 0}]},
+  {"name": "Athlete", "about": "Show up today. Be stronger next week.", "quests": [{"name": "Go to the gym", "rating": 2, "days": ["mon", "wed", "fri"], "ask_days": false, "titles": 0}, {"name": "Go for a walk", "rating": 1, "days": ["tue", "thu", "sat"], "ask_days": false, "titles": 0}, {"name": "Get 8 hours of sleep", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}]},
+  {"name": "King of My Castle", "about": "Your castle, your rules, your dishes.", "quests": [{"name": "Cook a meal", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Do the dishes", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Journal", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Clean your room", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Fold clothes", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}]},
+  {"name": "Socialite", "about": "Text them back. Yes, today.", "quests": [{"name": "Call family", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}, {"name": "Hang out with friends", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Message someone you miss", "rating": 1, "days": [], "ask_days": false, "titles": 0}]},
 ];
 const SHOP = [
   ["man", "Male", "character", 0], ["woman", "Female", "character", 0], ["wolf", "Wolf", "character", 300],
   ["hoodie", "Blank hoodie", "top", 0], ["tee", "Stripe tee", "top", 60], ["tank", "Red tank", "top", 90], ["longsleeve", "Green long sleeve", "top", 120],
 ].map(([id, name, kind, price]) => ({ id, name, kind, price }));
+
+// Copied from rules/src/rules/badges.py.
+const BADGES = [
+  ["payday", "Payday!", "Go to work on 10 days.", "work", 10, "work", "Payday! item"],
+  ["online", "Online", "Finish your first quest.", "done", 1, "check"],
+  ["functional", "Functional", "Finish 10 quests.", "done", 10, "check"],
+  ["relentless", "Relentless", "Finish 50 quests.", "done", 50, "check"],
+  ["locked-in", "Locked In", "Finish a repeating quest 7 times in a row.", "streak", 7, "flame"],
+  ["unbroken", "Unbroken", "Finish a repeating quest 30 times in a row.", "streak", 30, "flame"],
+  ["rising", "Rising", "Reach level 5.", "level", 5, "star"],
+  ["ascended", "Ascended", "Reach level 10.", "level", 10, "star"],
+  ["scholar", "Scholar", "Go to class or study on 20 days.", "school", 20, "school"],
+  ["book-worm", "Book Worm", "Read on 10 days.", "read", 10, "book"],
+  ["athlete", "Athlete", "Go to the gym or work out on 10 days.", "gym", 10, "gym"],
+  ["first-purchase", "First Purchase", "Buy something in the shop.", "bought", 1, "coin"],
+].map(([id, name, about, counts, goal, icon, unlocks]) => ({ id, name, about, counts, goal, icon, unlocks }));
+const KINDS = {
+  work: /\bshifts?\b|\bovertime\b|\b(go|going) to work\b|\bwork (a|at|from)\b/i,
+  school: /\bclass\b|\blecture\b|\bstudy(ing)?\b/i, read: /\bread(ing)?\b/i, gym: /\bgym\b|\bwork ?out\b/i,
+};
 
 const pad = (number) => String(number).padStart(2, "0");
 const weekday = (date) => WEEK[new Date(`${date}T12:00:00`).getDay()];
@@ -38,6 +59,9 @@ export function createSampleApi({ newPlayer }) {
   let quests = [];
   let history = [];
   let nextId = 1;
+  let paydayUntil = null, paydaysUsed = 0;
+  // What the level 3 player did before today.
+  const past = newPlayer ? { done: 0, work: 0, school: 0, read: 0, gym: 0 } : { done: 14, work: 10, school: 5, read: 2, gym: 6 };
 
   function record(key, reason, xp, coins) {
     history = [{ key, reason, xp, coins }, ...history];
@@ -72,11 +96,17 @@ export function createSampleApi({ newPlayer }) {
     let level = 1, reached = 0, size = 100;
     while (xp >= reached + size) { reached += size; size += 50; level += 1; }
     const streakOf = (quest) => plans[quest.plan_id].streak + quests.filter((other) => other.plan_id === quest.plan_id && other.result === "done").length;
+    const finished = quests.filter((quest) => quest.result === "done");
+    const progress = { ...past, done: past.done + finished.length, level, bought: history.filter((entry) => entry.key.startsWith("buy ")).length };
+    for (const kind in KINDS) progress[kind] += new Set(finished.filter((quest) => KINDS[kind].test(quest.name)).map((quest) => quest.date)).size;
     const shown = quests.map((quest) => ({
-      ...quest, ...RATINGS[quest.rating - 1], can_undo: Boolean(quest.result),
+      ...quest, ...RATINGS[quest.rating - 1], xp_gained: RATINGS[quest.rating - 1].xp_gained * (paydayUntil ? 2 : 1), can_undo: Boolean(quest.result),
       days: quest.plan_id ? plans[quest.plan_id].days : [], streak: quest.plan_id ? streakOf(quest) : null,
     }));
+    progress.streak = Math.max(0, ...shown.map((quest) => quest.streak ?? 0));
     return {
+      badges: BADGES.map((badge) => ({ ...badge, progress: Math.min(progress[badge.counts], badge.goal), earned: progress[badge.counts] >= badge.goal })),
+      payday: { ready: Math.max(0, Math.floor(progress.work / 10) - paydaysUsed), active_until: paydayUntil, days_to_next: 10 - (progress.work % 10) },
       date: today, quests: shown.sort((a, b) => `${a.date}${a.start_time ?? "99"}`.localeCompare(`${b.date}${b.start_time ?? "99"}`)), history, just_missed: [],
       player: { xp, coins: total("coins"), level, level_xp: xp - reached, level_size: size, xp_to_next: reached + size - xp, best_streak: Math.max(0, ...shown.map((quest) => quest.streak ?? 0)), ...look, ...introduction },
       shop: SHOP.map((item) => ({ ...item, owned: !item.price || history.some((entry) => entry.key === `buy ${item.id}`), in_use: look[item.kind] === item.id })),
@@ -91,15 +121,15 @@ export function createSampleApi({ newPlayer }) {
   return {
     choices: async () => ({ activities: ACTIVITIES, starter_logs: STARTER_LOGS, ratings: RATINGS }),
     open: answer(() => {}),
-    setUsername: answer((username) => { introduction.username = username.trim(); }),
+    setUsername: answer((username) => { check(username, true); introduction.username = username.trim(); }),
     finishIntro: answer(() => { introduction.intro_done = true; }),
-    add: answer(add),
-    addMany: answer((quests) => quests.forEach(add)),
-    setTitles: answer((id, titles) => { find(id).titles = titles; }),
+    add: answer((quest) => { check(quest.name); add(quest); }),
+    addMany: answer((quests) => { quests.forEach((quest) => check(quest.name)); quests.forEach(add); }),
+    setTitles: answer((id, titles) => { titles.forEach((title) => check(title)); find(id).titles = titles; }),
     setResult: answer((id, result) => {
       const quest = find(id), reward = RATINGS[quest.rating - 1];
       quest.result = result;
-      record(id, `${quest.name}: ${result}`, result === "done" ? reward.xp_gained : 0, result === "done" ? reward.coins : 0);
+      record(id, `${quest.name}: ${result}`, result === "done" ? reward.xp_gained * (paydayUntil ? 2 : 1) : 0, result === "done" ? reward.coins : 0);
     }),
     undo: answer((id) => {
       if (history.reduce((sum, entry) => sum + entry.coins, 0) < history.find((entry) => entry.key === id).coins) throw new Error("You already spent the coins from this quest.");
@@ -109,6 +139,7 @@ export function createSampleApi({ newPlayer }) {
     move: answer((id, date) => { find(id).date = date; }),
     stopRepeating: answer((planId) => { quests = quests.filter((quest) => quest.plan_id !== planId || quest.date <= today); }),
     buy: answer((id) => { record(`buy ${id}`, `Bought: ${item(id).name}`, 0, -item(id).price); look[item(id).kind] = id; }),
+    usePayday: answer(() => { paydaysUsed += 1; paydayUntil = new Date(Date.now() + 864e5).toISOString(); record("payday", "Payday! used: double XP for 24 hours", 0, 0); }),
     use: answer((id) => { look[item(id).kind] = id; }),
   };
 }

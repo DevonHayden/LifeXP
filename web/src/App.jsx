@@ -21,7 +21,7 @@ function missedMessage(missed) {
 
 function History({ entries }) {
   return (
-    <aside className="history">
+    <section className="history">
       <h2>Recent activity</h2>
       {entries.length ? (
         <ol>
@@ -34,7 +34,7 @@ function History({ entries }) {
           ))}
         </ol>
       ) : <p>Every change to your XP and coins will show up here.</p>}
-    </aside>
+    </section>
   );
 }
 
@@ -126,11 +126,11 @@ export default function App({ api = realApi }) {
   return (
     <div className="app">
       <nav aria-label="Pages">
-        <p className="logo">Life<b>XP</b></p>
+        <p className="logo"><span>Life</span><b>XP</b></p>
         {PAGES.map(([id, name]) => (
-          <button key={id} aria-current={page === id ? "page" : undefined} onClick={() => openPage(id)}><Icon name={id} />{name}</button>
+          <button key={id} title={name} aria-current={page === id ? "page" : undefined} onClick={() => openPage(id)}><Icon name={id} /><span>{name}</span></button>
         ))}
-        <button disabled title="Coming in a later phase"><Icon name="friends" />Friends</button>
+        <button disabled title="Friends, coming in a later phase"><Icon name="friends" /><span>Friends</span></button>
       </nav>
 
       <main>
@@ -138,20 +138,25 @@ export default function App({ api = realApi }) {
           <h1>{page === "home" ? "Home" : "Shop"}</h1>
           <p className="wallet"><Coin /> {player.coins}<span className="sr"> coins</span></p>
         </header>
-        {page === "home" ? (
-          <>
-            <Hero player={player} busy={busy} done={today.filter((quest) => quest.result === "done").length} total={today.length}
-              onChoose={(id, name) => change(() => api.use(id), () => `${name} character chosen.`)} />
-            <QuestLog game={game} choices={choices} busy={busy} {...questActions} />
-          </>
-        ) : (
-          <Shop game={game} busy={busy}
-            onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} is yours, and it's in use.`)}
-            onUse={(item) => change(() => api.use(item.id), () => `Now using: ${item.name}.`)} />
-        )}
+        {/* Phones stack these. Computers put the player on the left, beside either page. */}
+        <div className={`columns on-${page}`}>
+          <Hero player={player} busy={busy} done={today.filter((quest) => quest.result === "done").length} total={today.length}
+            onChoose={(id, name) => change(() => api.use(id), () => `${name} character chosen.`)} />
+          <div>
+            {page === "home" ? (
+              <>
+                <QuestLog game={game} choices={choices} busy={busy} {...questActions} />
+                <History entries={game.history} />
+              </>
+            ) : (
+              <Shop game={game} busy={busy}
+                onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} is yours, and it's in use.`)}
+                onUse={(item) => change(() => api.use(item.id), () => `Now using: ${item.name}.`)} />
+            )}
+          </div>
+        </div>
       </main>
 
-      <History entries={game.history} />
       <p className={`toast ${message ? "shown" : ""} ${message.startsWith("Level up") ? "level-up" : ""}`} role="status">{message}</p>
     </div>
   );

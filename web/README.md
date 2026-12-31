@@ -13,3 +13,5 @@ only these tests, use `npm test` in this folder.
   folder draws them.
 - `Rating.jsx` is the only place that decides how a rating looks. It stays a
   number from 1 to 5 everywhere else.
+- `preview` is a page that shows the real screens with sample quests and no server.
+  `npm run preview-page` builds it into `dist-preview`.

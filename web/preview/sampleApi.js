@@ -1,0 +1,97 @@
+// Stands in for the Python server in the preview page, with sample quests that
+// only live in the open tab. It copies the main rules and skips the rest: the real
+// ones are in the rules folder.
+import { addDays } from "../src/format.js";
+
+const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const RATINGS = [["E", 10, 5], ["D", 20, 10], ["C", 30, 15], ["B", 40, 20], ["A", 60, 30]]
+  .map(([rank, xp, half], index) => ({ rating: index + 1, rank, xp_gained: xp, xp_lost: half, coins: half }));
+const ACTIVITIES = [
+  ["Do laundry", "Home", 1], ["Clean your room", "Home", 2], ["Go to the gym", "Health", 2], ["Get 8 hours of sleep", "Health", 2],
+  ["Hang out with friends", "Social", 2], ["Go to class", "School", 3], ["Study for an hour", "School", 3], ["Take an exam", "School", 5],
+  ["Work a shift", "Work", 4], ["Apply for a job", "Work", 3],
+].map(([name, category, rating]) => ({ name, category, rating }));
+const SHOP = [
+  ["man", "Male", "character", 0], ["woman", "Female", "character", 0], ["wolf", "Wolf", "character", 300],
+  ["hoodie", "Blank hoodie", "top", 0], ["tee", "Stripe tee", "top", 60], ["tank", "Red tank", "top", 90], ["longsleeve", "Green long sleeve", "top", 120],
+].map(([id, name, kind, price]) => ({ id, name, kind, price }));
+
+const pad = (number) => String(number).padStart(2, "0");
+const weekday = (date) => WEEK[new Date(`${date}T12:00:00`).getDay()];
+
+export function createSampleApi() {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const everyDay = WEEK;
+  const plans = {};
+  const look = { character: null, top: "hoodie" };
+  let quests = [];
+  let history = [];
+  let nextId = 1;
+
+  function record(key, reason, xp, coins) {
+    history = [{ key, reason, xp, coins }, ...history];
+  }
+
+  function addPlan(name, rating, days, start_time, first = today, streak = 0) {
+    const id = `plan${nextId++}`;
+    plans[id] = { streak, days };
+    for (let ahead = 0; ahead < 7; ahead++) {
+      const date = addDays(today, ahead);
+      if (date >= first && days.includes(weekday(date))) quests.push({ id: `${id}:${date}`, name, rating, date, start_time, plan_id: id, result: null });
+    }
+  }
+
+  function addOnce(name, rating, date, start_time) {
+    quests.push({ id: `quest${nextId++}`, name, rating, date, start_time, plan_id: null, result: null });
+  }
+
+  addPlan("Go to the gym", 2, everyDay, null, today, 6);
+  addPlan("Study for an hour", 3, everyDay, "19:00", today, 3);
+  addOnce("Work a shift", 4, today, "16:00");
+  addOnce("Do laundry", 1, today, null);
+  addOnce("Take an exam", 5, addDays(today, 4), "10:00");
+  record("start", "Before today", 340, 335);
+  ["Study for an hour", "Go to the gym", "Go to class"].forEach((name, index) => record(`old${index}`, `${name}: done`, [30, 20, 30][index], [15, 10, 15][index]));
+
+  function state() {
+    const total = (field) => history.reduce((sum, entry) => sum + entry[field], 0);
+    const xp = total("xp");
+    let level = 1, reached = 0, size = 100;
+    while (xp >= reached + size) { reached += size; size += 50; level += 1; }
+    const streakOf = (quest) => plans[quest.plan_id].streak + quests.filter((other) => other.plan_id === quest.plan_id && other.result === "done").length;
+    const shown = quests.map((quest) => ({
+      ...quest, ...RATINGS[quest.rating - 1], can_undo: Boolean(quest.result),
+      days: quest.plan_id ? plans[quest.plan_id].days : [], streak: quest.plan_id ? streakOf(quest) : null,
+    }));
+    return {
+      date: today, quests: shown.sort((a, b) => `${a.date}${a.start_time ?? "99"}`.localeCompare(`${b.date}${b.start_time ?? "99"}`)), history, just_missed: [],
+      player: { xp, coins: total("coins"), level, level_xp: xp - reached, level_size: size, xp_to_next: reached + size - xp, best_streak: Math.max(0, ...shown.map((quest) => quest.streak ?? 0)), ...look },
+      shop: SHOP.map((item) => ({ ...item, owned: !item.price || history.some((entry) => entry.key === `buy ${item.id}`), in_use: look[item.kind] === item.id })),
+    };
+  }
+
+  const find = (id) => quests.find((quest) => quest.id === id);
+  const answer = (change) => async (...values) => { change(...values); return state(); };
+  const item = (id) => SHOP.find((other) => other.id === id);
+
+  return {
+    choices: async () => ({ activities: ACTIVITIES, ratings: RATINGS }),
+    open: answer(() => {}),
+    add: answer(({ name, rating, date, start_time, repeat_days }) => (repeat_days.length ? addPlan(name, rating, repeat_days, start_time, date) : addOnce(name, rating, date, start_time))),
+    setResult: answer((id, result) => {
+      const quest = find(id), reward = RATINGS[quest.rating - 1];
+      quest.result = result;
+      record(id, `${quest.name}: ${result}`, result === "done" ? reward.xp_gained : 0, result === "done" ? reward.coins : 0);
+    }),
+    undo: answer((id) => {
+      if (history.reduce((sum, entry) => sum + entry.coins, 0) < history.find((entry) => entry.key === id).coins) throw new Error("You already spent the coins from this quest.");
+      find(id).result = null;
+      history = history.filter((entry) => entry.key !== id);
+    }),
+    move: answer((id, date) => { find(id).date = date; }),
+    stopRepeating: answer((planId) => { quests = quests.filter((quest) => quest.plan_id !== planId || quest.date <= today); }),
+    buy: answer((id) => { record(`buy ${id}`, `Bought: ${item(id).name}`, 0, -item(id).price); look[item(id).kind] = id; }),
+    use: answer((id) => { look[item(id).kind] = id; }),
+  };
+}

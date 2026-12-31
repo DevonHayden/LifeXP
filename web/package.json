@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "preview-page": "vite build preview --config preview/vite.config.js",
     "test": "vitest run"
   },
   "dependencies": {

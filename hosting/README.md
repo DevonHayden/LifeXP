@@ -18,6 +18,10 @@ from one address, and Neon holds the Postgres database. Neither needs a card.
 5. Open **Deployments**, choose the **⋯** menu on the newest one, and choose
    **Redeploy**, so the server can see the database.
 
+Open the short address under **Domains**, such as `lifexp-ivory.vercel.app`. If
+Vercel says the deployment can't be found, add that address there again, connected
+to **Production**. The long addresses each belong to one version and never update.
+
 The first visit creates the tables. After that, every push to `main` goes live by
 itself in about a minute.
 

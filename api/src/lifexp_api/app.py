@@ -4,6 +4,7 @@ Each call opens the saved game, asks the rules what should happen, and answers
 with everything the screen needs to show.
 """
 
+import os
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta, timezone
@@ -13,11 +14,11 @@ from typing import Annotated, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, Field
 
-from lifexp_api.store import Game, Store
+from lifexp_api.store import SESSION_LENGTH, Game, SignedOut, Store
 from rules import badges as badge_rules
 from rules import payday
 from rules import plans as plan_rules
@@ -28,13 +29,22 @@ from rules.balance import REWARDS, as_rank
 from rules.ledger import Entry
 from rules.levels import level_for, xp_to_reach, xp_until_next_level
 from rules.plans import Plan
-from rules.player import clean_username
+from rules.player import clean_password, clean_username
 from rules.quests import NotAllowed, Quest, Result
 from rules.shop import ITEMS, Item
 from rules.starter_logs import STARTER_LOGS
 
 DATABASE_FILE = Path(__file__).resolve().parents[3] / "data" / "lifexp.db"
 HISTORY_LENGTH = 20
+SESSION_COOKIE = "lifexp_session"
+
+
+def _session_token(request: Request) -> str | None:
+    return request.cookies.get(SESSION_COOKIE)
+
+
+# The browser sends this with every request, and it says who is playing.
+Session = Annotated[str | None, Depends(_session_token)]
 
 
 def _known_time_zone(name: str) -> str:
@@ -43,6 +53,11 @@ def _known_time_zone(name: str) -> str:
     except (KeyError, ValueError, OSError):
         raise ValueError("unknown time zone") from None
     return name
+
+
+class Account(BaseModel):
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=1000)
 
 
 class OpenGame(BaseModel):
@@ -85,12 +100,23 @@ class MoveQuest(BaseModel):
     date: date
 
 
-def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
+def create_app(store: Store, clock: Callable[[], datetime], online: bool = False) -> FastAPI:
     app = FastAPI(title="LifeXP")
 
     @app.exception_handler(NotAllowed)
     def explain(request: Request, problem: NotAllowed) -> JSONResponse:
         return JSONResponse({"detail": str(problem)}, status_code=409)
+
+    @app.exception_handler(SignedOut)
+    def ask_to_sign_in(request: Request, problem: SignedOut) -> JSONResponse:
+        return JSONResponse({"detail": "Sign in to continue."}, status_code=401)
+
+    def remember(response: Response, token: str) -> None:
+        """Keep the player signed in. Code on the page can't read this cookie."""
+        response.set_cookie(
+            SESSION_COOKIE, token, max_age=int(SESSION_LENGTH.total_seconds()),
+            httponly=True, samesite="lax", secure=online,
+        )
 
     @app.get("/api/choices")
     def choices() -> dict:
@@ -104,78 +130,97 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
             ],
         }
 
+    @app.post("/api/account")
+    def create_account(body: Account, response: Response) -> dict:
+        """A new player. The screens open the game next."""
+        username, password = clean_username(body.username), clean_password(body.password)
+        remember(response, store.create_player(username, password, clock()))
+        return {}
+
+    @app.post("/api/session")
+    def sign_in(body: Account, response: Response) -> dict:
+        remember(response, store.sign_in(body.username, body.password, clock()))
+        return {}
+
+    @app.post("/api/session/end")
+    def sign_out(session: Session, response: Response) -> dict:
+        if session:
+            store.sign_out(session)
+        response.delete_cookie(SESSION_COOKIE)
+        return {}
+
     @app.post("/api/open")
-    def open_game(body: OpenGame) -> dict:
+    def open_game(session: Session, body: OpenGame) -> dict:
         """The player opened the app."""
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             game.time_zone = body.time_zone
             create_repeating_quests(game, now)
             missed = quest_rules.settle_overdue(game.ledger, game.quests(), now)
             return describe(game, now, missed)
 
     @app.post("/api/username")
-    def set_username(body: SetUsername) -> dict:
-        with store.open_game() as game:
+    def set_username(session: Session, body: SetUsername) -> dict:
+        with store.open_game(session, clock()) as game:
             game.save_username(clean_username(body.username))
             return describe(game, clock())
 
     @app.post("/api/introduction/finish")
-    def finish_introduction() -> dict:
-        with store.open_game() as game:
+    def finish_introduction(session: Session) -> dict:
+        with store.open_game(session, clock()) as game:
             game.finish_introduction()
             return describe(game, clock())
 
     @app.post("/api/quests")
-    def add_quest(body: NewQuest) -> dict:
+    def add_quest(session: Session, body: NewQuest) -> dict:
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             save_new_quest(game, body, now)
             create_repeating_quests(game, now)
             return describe(game, now)
 
     @app.post("/api/quests/many")
-    def add_quests(body: NewQuests) -> dict:
+    def add_quests(session: Session, body: NewQuests) -> dict:
         """Add a whole quest log. If one quest is refused, none are added."""
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             for quest in body.quests:
                 save_new_quest(game, quest, now)
             create_repeating_quests(game, now)
             return describe(game, now)
 
     @app.post("/api/quests/{quest_id}/titles")
-    def set_titles(quest_id: str, body: SetTitles) -> dict:
-        with store.open_game() as game:
+    def set_titles(session: Session, quest_id: str, body: SetTitles) -> dict:
+        with store.open_game(session, clock()) as game:
             game.save_titles(quest_rules.name_titles(find(game, quest_id), body.titles))
             return describe(game, clock())
 
     @app.post("/api/quests/{quest_id}/result")
-    def set_result(quest_id: str, body: SetResult) -> dict:
+    def set_result(session: Session, quest_id: str, body: SetResult) -> dict:
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             quest_rules.settle(game.ledger, find(game, quest_id), Result(body.result), now)
             return describe(game, now)
 
     @app.post("/api/quests/{quest_id}/undo")
-    def undo(quest_id: str) -> dict:
+    def undo(session: Session, quest_id: str) -> dict:
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             quest_rules.undo(game.ledger, find(game, quest_id), now)
             return describe(game, now)
 
     @app.post("/api/quests/{quest_id}/move")
-    def move(quest_id: str, body: MoveQuest) -> dict:
+    def move(session: Session, quest_id: str, body: MoveQuest) -> dict:
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             game.save_date(quest_rules.move(game.ledger, find(game, quest_id), body.date, now))
             return describe(game, now)
 
     @app.post("/api/plans/{plan_id}/stop")
-    def stop_repeating(plan_id: str) -> dict:
+    def stop_repeating(session: Session, plan_id: str) -> dict:
         """Keep today's quest and the history, and drop the open quests after today."""
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             plan = next((plan for plan in game.plans() if plan.id == plan_id), None)
             if plan is None:
                 raise HTTPException(404, "That repeating quest doesn't exist.")
@@ -187,26 +232,26 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
             return describe(game, now)
 
     @app.post("/api/shop/{item_id}/buy")
-    def buy(item_id: str) -> dict:
+    def buy(session: Session, item_id: str) -> dict:
         """Buy an item and start using it."""
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             item = find_item(item_id)
             shop_rules.buy(game.ledger, item)
             game.use_item(item.kind, item.id)
             return describe(game, clock())
 
     @app.post("/api/shop/{item_id}/use")
-    def use(item_id: str) -> dict:
-        with store.open_game() as game:
+    def use(session: Session, item_id: str) -> dict:
+        with store.open_game(session, clock()) as game:
             item = find_item(item_id)
             shop_rules.check_can_use(game.ledger, item)
             game.use_item(item.kind, item.id)
             return describe(game, clock())
 
     @app.post("/api/items/payday/use")
-    def use_payday() -> dict:
+    def use_payday(session: Session) -> dict:
         now = clock()
-        with store.open_game() as game:
+        with store.open_game(session, clock()) as game:
             badge_rules.use_payday(game.ledger, badge_progress(game)["work"], now)
             return describe(game, now)
 
@@ -334,5 +379,11 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
 
 
 def start() -> FastAPI:
-    """What `python tools/dev.py start` runs."""
-    return create_app(Store(DATABASE_FILE), lambda: datetime.now(timezone.utc))
+    """What `python tools/dev.py start` runs, and what runs online.
+
+    Online, DATABASE_URL holds the address of the Postgres database.
+    """
+    address = os.environ.get("DATABASE_URL")
+    if os.environ.get("VERCEL") and not address:
+        raise RuntimeError("Connect a database first, so DATABASE_URL is set. The steps are in hosting/README.md.")
+    return create_app(Store(address or DATABASE_FILE), lambda: datetime.now(timezone.utc), online=bool(address))

@@ -5,7 +5,7 @@ description = "The LifeXP server: saves quests and applies the rules"
 requires-python = ">=3.12"
 # It also needs the rules folder. That isn't listed here because an unrelated
 # package on the internet is called "rules". tools/dev.py installs ours.
-dependencies = ["fastapi>=0.170,<1", "uvicorn>=0.58,<1"]
+dependencies = ["fastapi>=0.170,<1", "uvicorn>=0.58,<1", "psycopg[binary]>=3.3,<4"]
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx2"]

@@ -1,0 +1,5 @@
+# What the server needs online. Vercel reads this file. On your own computer,
+# tools/dev.py uses the lists in rules/pyproject.toml and api/pyproject.toml.
+fastapi>=0.170,<1
+psycopg[binary]>=3.3,<4
+tzdata

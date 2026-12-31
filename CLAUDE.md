@@ -34,10 +34,11 @@ Each folder can be worked on by a different person or agent at the same time.
 Development happens on Windows and Mac. Anything that runs locally must work on
 both, so put it in `tools/dev.py` and avoid shell scripts.
 
-- GitHub holds the code. The game is saved in `data/lifexp.db`, which Git ignores,
-  until it moves to an online database that both computers can reach.
-- Passwords and keys go in `.env`, which is never committed. Add each new name,
-  with no value, to `.env.example`.
+- GitHub holds the code. Locally the game is saved in `data/lifexp.db`, which Git
+  ignores. Online it's in Postgres, set up as `hosting/README.md` describes.
+- A push to `main` goes live, so test first. The same SQL must work in both databases.
+- Passwords and keys go in `.env` or in Vercel's settings, and are never committed. Add each
+  new name, with no value, to `.env.example`.
 
 ## Before finishing
 

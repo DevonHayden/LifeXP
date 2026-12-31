@@ -348,3 +348,35 @@ test("badges are announced, and Payday! can be used", async () => {
   expect(button("Active").disabled).toBe(true);
   expect(api.usePayday).toHaveBeenCalledOnce();
 });
+
+const signedOut = () => Object.assign(new Error("Sign in to continue."), { signedOut: true });
+
+test("a visitor creates an account and gets the slides", async () => {
+  const open = vi.fn().mockRejectedValueOnce(signedOut()).mockResolvedValue(game({ player: { ...newPlayer, username: "Night Owl" } }));
+  const createAccount = vi.fn().mockRejectedValueOnce(new Error("That username is taken.")).mockResolvedValue({});
+  render(<App api={{ choices: vi.fn().mockResolvedValue(choices), open, createAccount }} />);
+  fireEvent.change(await screen.findByLabelText("Username"), { target: { value: "Night Owl" } });
+  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "correct horse" } });
+  fireEvent.click(button("Create account"));
+  await says("That username is taken.");
+  fireEvent.click(button("Create account"));
+  expect(await screen.findByRole("img", { name: "Slide 1 of 5" })).toBeTruthy();
+  expect(createAccount).toHaveBeenLastCalledWith("Night Owl", "correct horse");
+});
+
+test("signing out leads back to signing in", async () => {
+  const api = await start({ signOut: vi.fn().mockResolvedValue({}), signIn: vi.fn().mockResolvedValue({}) });
+  fireEvent.click(button("Sign out"));
+  fireEvent.click(await screen.findByRole("button", { name: "I have an account" }));
+  fireEvent.change(screen.getByLabelText("Username"), { target: { value: "Night Owl" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } });
+  fireEvent.click(button("Sign in"));
+  await screen.findByText("Quest log");
+  expect(api.signIn).toHaveBeenCalledWith("Night Owl", "correct horse");
+});
+
+test("a session that ended asks to sign in again", async () => {
+  await start({ setResult: vi.fn().mockRejectedValue(signedOut()) });
+  fireEvent.click(button("Finish Work a shift"));
+  expect(await screen.findByRole("button", { name: "Create account" })).toBeTruthy();
+});

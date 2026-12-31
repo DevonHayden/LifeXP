@@ -31,7 +31,7 @@ const LETTER_TIME = 22;
 const WELCOME_TIME = 3500;
 
 /** The machine itself: a lit core inside turning rings. */
-function Core() {
+export function Core() {
   return (
     <svg className="core-machine" viewBox="-100 -100 200 200" aria-hidden="true">
       <circle r="92" className="ring" />
@@ -45,7 +45,7 @@ function Core() {
 }
 
 /** Text that types itself out. Screen readers get the whole line at once. */
-function Typed({ text }) {
+export function Typed({ text }) {
   const [length, setLength] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return setLength(text.length);
@@ -78,8 +78,8 @@ function Username({ player, message, busy, onSubmit }) {
   );
 }
 
-export default function Intro({ player, message, busy, onUsername, onDone, onLeave }) {
-  const [stage, setStage] = useState("username"); // "username", a slide number, or "welcome"
+export default function Intro({ player, message, busy, nameIsSet, onUsername, onDone, onLeave }) {
+  const [stage, setStage] = useState(nameIsSet ? 0 : "username"); // "username", a slide number, or "welcome"
   const pressed = useRef(null);
   const slide = SLIDES[stage];
 

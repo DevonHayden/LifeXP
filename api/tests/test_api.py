@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -5,10 +6,15 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from lifexp_api import store
 from lifexp_api.app import create_app
 from lifexp_api.store import STEPS, Store
 
 NEW_YORK = {"time_zone": "America/New_York"}
+OWL = {"username": "Night Owl", "password": "correct horse"}
+
+# GitHub also runs every test on Postgres, the database used online.
+POSTGRES = os.environ.get("TEST_DATABASE_URL")
 
 
 class Clock:
@@ -19,6 +25,11 @@ class Clock:
         return self.now
 
 
+@pytest.fixture(autouse=True)
+def quick_passwords(monkeypatch):
+    monkeypatch.setattr(store, "PASSWORD_COST", 2)
+
+
 @pytest.fixture
 def clock():
     return Clock()
@@ -26,14 +37,26 @@ def clock():
 
 @pytest.fixture
 def database(tmp_path):
-    return tmp_path / "data" / "test.db"
+    if not POSTGRES:
+        return tmp_path / "data" / "test.db"
+    import psycopg
+
+    with psycopg.connect(POSTGRES, autocommit=True) as connection:
+        connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+    return POSTGRES
 
 
 @pytest.fixture
 def client(clock, database):
     client = TestClient(create_app(Store(database), clock))
+    assert client.post("/api/account", json=OWL).status_code == 200
     client.post("/api/open", json=NEW_YORK)
     return client
+
+
+def restart(client, clock, database):
+    """The server starts again, and the same browser comes back."""
+    return TestClient(create_app(Store(database), clock), cookies=client.cookies)
 
 
 def add(client, **changes):
@@ -53,7 +76,7 @@ def test_a_new_player_starts_at_level_one_with_no_quests(client):
     assert state["quests"] == []
     assert state["player"] == {
         "xp": 0, "coins": 0, "level": 1, "level_xp": 0, "level_size": 100, "xp_to_next": 100,
-        "best_streak": 0, "character": "man", "top": "hoodie", "background": "steel", "username": None, "intro_done": False,
+        "best_streak": 0, "character": "man", "top": "hoodie", "background": "steel", "username": "Night Owl", "intro_done": False,
     }
 
 
@@ -69,7 +92,7 @@ def test_adding_and_finishing_a_quest(client):
 
 def test_progress_is_still_there_after_a_restart(client, clock, database):
     set_result(client, add(client))
-    restarted = TestClient(create_app(Store(database), clock))
+    restarted = restart(client, clock, database)
     assert restarted.post("/api/open", json=NEW_YORK).json()["player"]["xp"] == 40
 
 
@@ -188,21 +211,27 @@ def test_a_game_saved_by_the_first_version_still_opens(clock, tmp_path):
         INSERT INTO ledger VALUES (1, 'quest:a:1', 10, 5, 'Do laundry: done', 'done', '2027-01-11');
     """)
     old.close()
+    client = TestClient(create_app(Store(path), clock))
+    client.post("/api/account", json=OWL)  # the first account takes over the saved game
     for _ in range(2):  # the second start must not run the steps again
-        state = open_app(TestClient(create_app(Store(path), clock)))
+        client = restart(client, clock, path)
+        state = open_app(client)
     assert state["player"]["xp"] == 10
     assert state["quests"][0]["result"] == "done"
     assert state["player"]["intro_done"] is True
+    other = TestClient(create_app(Store(path), clock))
+    other.post("/api/account", json={**OWL, "username": "Second"})
+    assert open_app(other)["player"]["xp"] == 0
 
 
 def test_the_introduction_is_remembered_after_a_restart(client, clock, database):
-    assert client.post("/api/username", json={"username": " Night  Owl "}).json()["player"]["username"] == "Night Owl"
+    assert client.post("/api/username", json={"username": " Day  Owl "}).json()["player"]["username"] == "Day Owl"
     assert client.post("/api/username", json={"username": " "}).status_code == 409
     client.post("/api/introduction/finish")
 
-    restarted = TestClient(create_app(Store(database), clock))
+    restarted = restart(client, clock, database)
     player = restarted.post("/api/open", json=NEW_YORK).json()["player"]
-    assert (player["username"], player["intro_done"]) == ("Night Owl", True)
+    assert (player["username"], player["intro_done"]) == ("Day Owl", True)
 
 
 def test_an_unknown_quest_is_not_found(client):
@@ -267,3 +296,64 @@ def test_blocked_words_are_refused_everywhere(client):
     assert client.post("/api/quests/many", json={"quests": [quest]}).status_code == 409
     hunt = add(client, name="Find a book", titles=1)
     assert client.post(f"/api/quests/{hunt['id']}/titles", json={"titles": [bad]}).status_code == 409
+
+
+def test_nothing_opens_without_signing_in(database, clock):
+    stranger = TestClient(create_app(Store(database), clock))
+    assert stranger.post("/api/open", json=NEW_YORK).status_code == 401
+    assert stranger.post("/api/quests", json={}).status_code == 422
+    stranger.cookies.set("lifexp_session", "made-up")
+    assert stranger.post("/api/shop/tee/buy").status_code == 401
+
+
+def test_players_never_see_or_change_each_others_game(client, clock, database):
+    quest = add(client)
+    set_result(client, quest)
+    other = TestClient(create_app(Store(database), clock))
+    assert other.post("/api/account", json={"username": "night owl", "password": "another one"}).status_code == 409
+    other.post("/api/account", json={"username": "Early Bird", "password": "another one"})
+    state = other.post("/api/open", json=NEW_YORK).json()
+    assert (state["quests"], state["history"], state["player"]["xp"]) == ([], [], 0)
+    assert other.post(f"/api/quests/{quest['id']}/undo").status_code == 404
+    assert other.post("/api/username", json={"username": "NIGHT OWL"}).status_code == 409
+    assert open_app(client)["player"]["xp"] == 40
+
+
+def test_signing_in_on_another_device_and_out_again(client, clock, database):
+    set_result(client, add(client))
+    phone = TestClient(create_app(Store(database), clock))
+    assert phone.post("/api/session", json={**OWL, "password": "wrong"}).status_code == 409
+    assert phone.post("/api/session", json={**OWL, "username": "night owl"}).status_code == 200
+    assert open_app(phone)["player"]["xp"] == 40
+    token = phone.cookies["lifexp_session"]
+    phone.post("/api/session/end")
+    phone.cookies.set("lifexp_session", token)
+    assert phone.post("/api/open", json=NEW_YORK).status_code == 401
+    assert open_app(client)["player"]["xp"] == 40
+
+
+def test_guessing_passwords_is_stopped_for_a_while(client, clock):
+    for _ in range(10):
+        client.post("/api/session", json={**OWL, "password": "guess"})
+    assert "15 minutes" in client.post("/api/session", json=OWL).json()["detail"]
+    clock.now += timedelta(minutes=16)
+    assert client.post("/api/session", json=OWL).status_code == 200
+
+
+def test_a_session_ends_after_180_days(client, clock):
+    clock.now += timedelta(days=181)
+    assert client.post("/api/open", json=NEW_YORK).status_code == 401
+
+
+def test_the_database_holds_no_password_or_token(client, database):
+    if POSTGRES:
+        pytest.skip("reads the file directly")
+    saved = database.read_bytes()
+    assert OWL["password"].encode() not in saved
+    assert client.cookies["lifexp_session"].encode() not in saved
+
+
+def test_the_online_cookie_needs_a_secure_connection(clock, database):
+    online = TestClient(create_app(Store(database), clock, online=True), base_url="https://testserver")
+    cookie = online.post("/api/account", json=OWL).headers["set-cookie"]
+    assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie

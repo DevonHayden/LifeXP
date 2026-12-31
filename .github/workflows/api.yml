@@ -20,3 +20,23 @@ jobs:
       - run: pip install -e ./rules -e "./api[dev]"
       - run: python -m pytest
         working-directory: api
+  postgres:
+    # The database used online
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: only-for-tests
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ./rules -e "./api[dev]"
+      - run: python -m pytest
+        working-directory: api
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:only-for-tests@localhost/postgres

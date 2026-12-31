@@ -43,12 +43,12 @@ needs its own copy.
 | Folder | What it does | Status |
 |---|---|---|
 | `rules` | XP, levels, deadlines, repeating quests, streaks and shop prices | Working, with tests |
-| `api` | The server that saves quests and applies the rules | Works for one player |
-| `web` | The screens | Home page and shop |
+| `api` | The server that saves quests and applies the rules | Working, with accounts |
+| `web` | The screens | Sign-in, home page, shop and badges |
 | `backgrounds` | Draws the backgrounds | One set of pictures, already in `web` |
 | `avatars` | Draws the characters and shirts | One set of pictures, already in `web` |
 | `schedule_reader` | Turns a schedule into draft quests with AI | Not started |
-| `hosting` | Putting the API, database and hourly check online | Not started |
+| `hosting` | The steps and setup for putting LifeXP online | Ready to deploy |
 
 ## How one tap travels
 
@@ -60,4 +60,5 @@ needs its own copy.
 Repeating quests are created a week ahead, one for each day.
 
 Your quests are saved in `data/lifexp.db` on the computer running LifeXP. Git
-ignores that file, so it isn't copied to GitHub or to your other computer yet.
+ignores that file. LifeXP online saves to its own database instead, so trying things
+on your computer never touches your real game.

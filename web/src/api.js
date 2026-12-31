@@ -9,13 +9,16 @@ async function call(path, body) {
   const answer = await response?.json().catch(() => null);
   if (response?.ok && answer) return answer;
   // The rules explain a refusal in words. Anything else is a problem in LifeXP.
-  if (typeof answer?.detail === "string") throw new Error(answer.detail);
-  throw new Error("LifeXP's server isn't answering. Check the terminal where it's running, then refresh this page.");
+  if (typeof answer?.detail === "string") throw Object.assign(new Error(answer.detail), { signedOut: response.status === 401 });
+  throw new Error("LifeXP isn't answering. Check your connection, then refresh this page.");
 }
 
 export const api = {
   choices: () => call("choices"),
   open: () => call("open", { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  createAccount: (username, password) => call("account", { username, password }),
+  signIn: (username, password) => call("session", { username, password }),
+  signOut: () => call("session/end", {}),
   setUsername: (username) => call("username", { username }),
   finishIntro: () => call("introduction/finish", {}),
   add: (quest) => call("quests", quest),

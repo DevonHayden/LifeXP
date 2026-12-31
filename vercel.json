@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": { "root": "web/", "framework": "vite" },
+    "api": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "hosting.server:app",
+      "functions": {
+        "hosting/server.py": {
+          "excludeFiles": "{web/**,avatars/**,backgrounds/**,schedule_reader/**,tools/**,**/tests/**,data/**}"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}

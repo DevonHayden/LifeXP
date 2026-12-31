@@ -195,6 +195,8 @@ legend { margin-bottom: 6px; }
 .speech { width: 100%; max-width: 640px; padding: 20px; border: 1px solid #566a86; border-radius: 16px; background: #10151c; font-size: 18px; cursor: auto; }
 .speech .typed { min-height: 3em; }
 .speech label { display: block; margin-top: 14px; }
+.speech .choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.account { display: flex; align-items: center; gap: 12px; margin: 32px 20px 0; color: var(--soft); }
 .speech form > .primary { margin-top: 4px; }
 .problem { min-height: 24px; color: var(--loss); font-size: 15px; }
 .turn { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }

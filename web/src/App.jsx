@@ -5,6 +5,7 @@ import Icon, { Coin } from "./Icon.jsx";
 import Intro from "./Intro.jsx";
 import QuestLog from "./QuestLog.jsx";
 import Shop from "./Shop.jsx";
+import SignIn from "./SignIn.jsx";
 import Tour from "./Tour.jsx";
 import { api as realApi } from "./api.js";
 import { formatDate, formatDays, plural, signed } from "./format.js";
@@ -48,6 +49,7 @@ export default function App({ api = realApi }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [intro, setIntro] = useState(null); // null, "screens" or "tour"
+  const [signedOut, setSignedOut] = useState(false);
   const nextFocus = useRef(null);
 
   // Send one change, show the updated game, then say what happened.
@@ -61,27 +63,39 @@ export default function App({ api = realApi }) {
       setMessage([describe(after), badges.length && `Badge earned: ${badges.join(", ")}.`].filter(Boolean).join(" "));
       return true;
     } catch (problem) {
-      setMessage(problem.message);
+      if (problem.signedOut) leave();
+      else setMessage(problem.message);
       return false;
     } finally {
       setBusy(false);
     }
   }
 
-  useEffect(() => {
-    async function open() {
-      try {
-        const [options, opened] = await Promise.all([api.choices(), api.open()]);
-        setChoices(options);
-        setGame(opened);
-        // A new player gets the introduction. One who left partway goes back to the tour.
-        const { intro_done, username } = opened.player;
-        if (!intro_done) setIntro((current) => current ?? (username ? "tour" : "screens"));
-        if (opened.just_missed.length) setMessage(missedMessage(opened.just_missed));
-      } catch (problem) {
-        setMessage(problem.message);
-      }
+  function leave() {
+    setSignedOut(true);
+    setGame(null);
+    setIntro(null);
+    setPage("home");
+    setMessage("");
+  }
+
+  async function open(justCreated = false) {
+    try {
+      const [options, opened] = await Promise.all([api.choices(), api.open()]);
+      setChoices(options);
+      setGame(opened);
+      setSignedOut(false);
+      // A new player gets the introduction. One who left partway goes back to the tour.
+      const { intro_done, username } = opened.player;
+      if (!intro_done) setIntro((current) => current ?? (username && !justCreated ? "tour" : "screens"));
+      if (opened.just_missed.length) setMessage(missedMessage(opened.just_missed));
+    } catch (problem) {
+      if (problem.signedOut) leave();
+      else setMessage(problem.message);
     }
+  }
+
+  useEffect(() => {
     // Coming back to the tab checks again, since the day may have changed.
     const reopen = () => document.visibilityState === "visible" && open();
     open();
@@ -104,6 +118,8 @@ export default function App({ api = realApi }) {
     (closed ? closed.querySelector("summary") : card?.querySelector("button:enabled"))?.focus();
     nextFocus.current = null;
   }, [busy]);
+
+  if (signedOut) return <SignIn api={api} onSignedIn={open} />;
 
   if (!game || !choices) {
     return <main className="loading"><p role="status">{message || "Loading your quests"}</p></main>;
@@ -152,7 +168,7 @@ export default function App({ api = realApi }) {
 
   if (intro === "screens") {
     return (
-      <Intro player={player} message={message} busy={busy} onDone={startTour} onLeave={replay ? () => setIntro(null) : null}
+      <Intro player={player} message={message} busy={busy} nameIsSet={!replay && player.username} onDone={startTour} onLeave={replay ? () => setIntro(null) : null}
         onUsername={(username) => change(() => api.setUsername(username), () => "")} />
     );
   }
@@ -182,6 +198,9 @@ export default function App({ api = realApi }) {
               <>
                 <QuestLog game={game} choices={choices} busy={busy} {...questActions} />
                 <History entries={game.history} />
+                {api.signOut && (
+                  <p className="account">Signed in as {player.username}. <button disabled={busy} onClick={async () => { try { await api.signOut(); leave(); } catch (problem) { setMessage(problem.message); } }}>Sign out</button></p>
+                )}
               </>
             ) : page === "badges" ? (
               <Badges game={game} busy={busy} onUsePayday={() => change(api.usePayday, () => "Payday! active. 2X XP for 24 hours.")} />

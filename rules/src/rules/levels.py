@@ -21,8 +21,6 @@ def level_for(total_xp: int) -> int:
 
 
 def xp_until_next_level(total_xp: int) -> int:
-    """How much more XP the player needs to level up.
-
-    Practice piece, not written yet. The tests are in rules/practice/test_your_turn.py.
-    """
-    raise NotImplementedError("Not written yet: see rules/practice/README.md")
+    """How much more XP the player needs to level up."""
+    next_level = level_for(total_xp) + 1
+    return xp_to_reach(next_level) - total_xp

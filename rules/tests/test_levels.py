@@ -1,6 +1,6 @@
 import pytest
 
-from rules.levels import level_for, xp_to_reach
+from rules.levels import level_for, xp_to_reach, xp_until_next_level
 
 
 @pytest.mark.parametrize(
@@ -22,3 +22,17 @@ def test_impossible_values_are_rejected():
         level_for(-1)
     with pytest.raises(ValueError):
         xp_to_reach(0)
+
+
+@pytest.mark.parametrize(
+    ("total_xp", "remaining"),
+    [
+        (0, 100),  # a new player needs 100 XP for level 2
+        (40, 60),
+        (99, 1),
+        (100, 150),  # just reached level 2, so level 3 is next
+        (250, 200),
+    ],
+)
+def test_xp_until_next_level(total_xp, remaining):
+    assert xp_until_next_level(total_xp) == remaining

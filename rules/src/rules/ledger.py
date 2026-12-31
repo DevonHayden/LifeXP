@@ -9,10 +9,11 @@ class Entry:
     xp: int
     coins: int
     reason: str
+    result: str | None = None  # "done", "missed" or "cancelled" for a quest result
 
 
 class Ledger:
-    """An in-memory ledger. The database version will make `key` unique."""
+    """An in-memory ledger. The API has a version that also saves each entry."""
 
     def __init__(self) -> None:
         self._entries: dict[str, Entry] = {}

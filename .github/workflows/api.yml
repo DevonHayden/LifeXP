@@ -1,0 +1,22 @@
+name: API tests
+on:
+  push:
+    paths: ["api/**", "rules/src/**", ".github/workflows/api.yml"]
+  pull_request:
+    paths: ["api/**", "rules/src/**", ".github/workflows/api.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ./rules -e "./api[dev]"
+      - run: python -m pytest
+        working-directory: api

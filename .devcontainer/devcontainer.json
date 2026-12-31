@@ -7,7 +7,8 @@
   "postCreateCommand": "python tools/dev.py setup",
   "forwardPorts": [5173],
   "portsAttributes": {
-    "5173": { "label": "LifeXP", "onAutoForward": "openBrowserOnce" }
+    "5173": { "label": "LifeXP", "onAutoForward": "openBrowserOnce" },
+    "8000": { "label": "LifeXP server", "onAutoForward": "ignore" }
   },
   "customizations": {
     "vscode": {

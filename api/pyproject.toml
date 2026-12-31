@@ -1,0 +1,22 @@
+[project]
+name = "lifexp-api"
+version = "0.1.0"
+description = "The LifeXP server: saves quests and applies the rules"
+requires-python = ">=3.12"
+# It also needs the rules folder. That isn't listed here because an unrelated
+# package on the internet is called "rules". tools/dev.py installs ours.
+dependencies = ["fastapi>=0.170,<1", "uvicorn>=0.58,<1"]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx2"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "../rules/src"]
+testpaths = ["tests"]

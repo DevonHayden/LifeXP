@@ -28,8 +28,7 @@ python tools/dev.py test
 python tools/dev.py start
 ```
 
-Setup is needed once on each computer, and again when the installed packages
-change. `start` opens the app in your browser. Press Ctrl+C to stop it.
+After a change to the packages, `test` and `start` run setup again for you. `start` opens the app in your browser. Press Ctrl+C to stop it.
 
 ## Switching computers
 
@@ -44,9 +43,17 @@ needs its own copy.
 | Folder | What it does | Status |
 |---|---|---|
 | `rules` | XP, levels, ratings and deadlines | First draft, with tests |
-| `web` | The screens | First screen, on sample quests |
+| `api` | The server that saves quests and applies the rules | Works for one player |
+| `web` | The screens | Add, finish, move, cancel and undo quests |
 | `schedule_reader` | Turns a schedule into draft quests with AI | Not started |
-| `hosting` | The API, database and hourly check on AWS | Not started |
+| `hosting` | Putting the API, database and hourly check online | Not started |
 
-`rules/practice` holds a small exercise. Run it with
-`python tools/dev.py practice`.
+## How one tap travels
+
+1. You choose **Done**. `web` sends the quest's id to `api`.
+2. `api` opens the saved game and asks `rules` what should happen.
+3. `rules` checks the deadline and works out the XP and coins.
+4. `api` saves the result and answers with the updated game, and `web` shows it.
+
+Your quests are saved in `data/lifexp.db` on the computer running LifeXP. Git
+ignores that file, so it isn't copied to GitHub or to your other computer yet.

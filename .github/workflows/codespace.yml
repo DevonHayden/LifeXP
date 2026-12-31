@@ -1,9 +1,9 @@
 name: Codespace works
 on:
   push:
-    paths: [".devcontainer/**", "tools/dev.py", ".github/workflows/codespace.yml"]
+    paths: [".devcontainer/**", "tools/dev.py", "api/pyproject.toml", ".github/workflows/codespace.yml"]
   pull_request:
-    paths: [".devcontainer/**", "tools/dev.py", ".github/workflows/codespace.yml"]
+    paths: [".devcontainer/**", "tools/dev.py", "api/pyproject.toml", ".github/workflows/codespace.yml"]
 permissions:
   contents: read
 jobs:
@@ -18,5 +18,6 @@ jobs:
       - name: Start the app inside it
         run: |
           npx --yes @devcontainers/cli@0 exec --workspace-folder . bash -c '
-            CODESPACES=true python tools/dev.py start & sleep 8
-            curl --fail --silent --show-error -H "Host: test-5173.app.github.dev" http://127.0.0.1:5173/ | grep LifeXP'
+            CODESPACES=true python tools/dev.py start & sleep 12
+            curl --fail --silent --show-error -H "Host: test-5173.app.github.dev" http://127.0.0.1:5173/ | grep LifeXP
+            curl --fail --silent --show-error -H "Host: test-5173.app.github.dev" http://127.0.0.1:5173/api/choices | grep xp_gained'

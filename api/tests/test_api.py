@@ -53,7 +53,7 @@ def test_a_new_player_starts_at_level_one_with_no_quests(client):
     assert state["quests"] == []
     assert state["player"] == {
         "xp": 0, "coins": 0, "level": 1, "level_xp": 0, "level_size": 100, "xp_to_next": 100,
-        "best_streak": 0, "character": "man", "top": "hoodie", "username": None, "intro_done": False,
+        "best_streak": 0, "character": "man", "top": "hoodie", "background": "steel", "username": None, "intro_done": False,
     }
 
 
@@ -172,6 +172,9 @@ def test_buying_a_shirt_wears_it(client):
     player = client.post("/api/shop/tee/buy").json()["player"]
     assert (player["top"], player["coins"], player["xp"]) == ("tee", 0, 120)
     assert client.post("/api/shop/hoodie/use").json()["player"]["top"] == "hoodie"
+    player = client.post("/api/shop/graphite/use").json()["player"]
+    assert (player["background"], player["top"]) == ("graphite", "hoodie")
+    assert client.post("/api/shop/tokyo/use").status_code == 409
     assert client.post("/api/shop/wolf/use").status_code == 409
     assert client.post("/api/shop/crown/buy").status_code == 404
 

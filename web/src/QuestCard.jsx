@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Icon, { Flame } from "./Icon.jsx";
+import Icon, { Flame, Token } from "./Icon.jsx";
 import Rating from "./Rating.jsx";
 import { addDays, formatDate, formatDays, formatTime, plural } from "./format.js";
 
@@ -42,7 +42,7 @@ function Titles({ quest, busy, onTitles }) {
   );
 }
 
-export default function QuestCard({ quest, today, view, busy, onTitles, onResult, onUndo, onMove, onStop }) {
+export default function QuestCard({ quest, today, view, busy, doubled, onTitles, onResult, onUndo, onMove, onStop }) {
   const [open, setOpen] = useState(null); // null, "options", "move" or "stop"
   const { name } = quest;
   const toggle = () => setOpen(open ? null : "options");
@@ -60,7 +60,7 @@ export default function QuestCard({ quest, today, view, busy, onTitles, onResult
         </p>
       )}
       <p className="tags">
-        <span className="gain">+{quest.xp_gained} XP</span>
+        <span className="gain">+{quest.xp_gained} XP{doubled && !quest.result && <Token size={20} />}</span>
         <span className="loss">−{quest.xp_lost} XP if missed</span>
         <span className="coins">+{plural(quest.coins, "coin")}</span>
       </p>

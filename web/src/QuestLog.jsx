@@ -37,7 +37,7 @@ export default function QuestLog({ game, choices, busy, onAdd, onAddMany, ...act
 
   const cards = (list) => (
     <ul>
-      {list.map((quest) => <QuestCard key={`${quest.id} ${quest.date}`} quest={quest} today={date} view={view} busy={busy} {...actions} />)}
+      {list.map((quest) => <QuestCard key={`${quest.id} ${quest.date}`} quest={quest} today={date} view={view} busy={busy} doubled={Boolean(game.payday.active_until)} {...actions} />)}
     </ul>
   );
 

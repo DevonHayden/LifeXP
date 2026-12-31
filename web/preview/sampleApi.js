@@ -21,10 +21,29 @@ const STARTER_LOGS = [
   {"name": "King of My Castle", "about": "Your castle, your rules, your dishes.", "quests": [{"name": "Cook a meal", "rating": 2, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Do the dishes", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Journal", "rating": 1, "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "ask_days": false, "titles": 0}, {"name": "Clean your room", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Fold clothes", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}]},
   {"name": "Socialite", "about": "Text them back. Yes, today.", "quests": [{"name": "Call family", "rating": 1, "days": ["sun"], "ask_days": false, "titles": 0}, {"name": "Hang out with friends", "rating": 2, "days": ["sat"], "ask_days": false, "titles": 0}, {"name": "Message someone you miss", "rating": 1, "days": [], "ask_days": false, "titles": 0}]},
 ];
+// Copied from rules/src/rules/shop.py.
 const SHOP = [
-  ["man", "Male", "character", 0], ["woman", "Female", "character", 0], ["wolf", "Wolf", "character", 300],
-  ["hoodie", "Blank hoodie", "top", 0], ["tee", "Stripe tee", "top", 60], ["tank", "Red tank", "top", 90], ["longsleeve", "Green long sleeve", "top", 120],
-].map(([id, name, kind, price]) => ({ id, name, kind, price }));
+  {"id": "man", "name": "Male", "kind": "character", "price": 0, "group": null},
+  {"id": "woman", "name": "Female", "kind": "character", "price": 0, "group": null},
+  {"id": "wolf", "name": "Wolf", "kind": "character", "price": 300, "group": null},
+  {"id": "hoodie", "name": "Blank hoodie", "kind": "top", "price": 0, "group": null},
+  {"id": "tee", "name": "Stripe tee", "kind": "top", "price": 60, "group": null},
+  {"id": "tank", "name": "Red tank", "kind": "top", "price": 90, "group": null},
+  {"id": "longsleeve", "name": "Green long sleeve", "kind": "top", "price": 120, "group": null},
+  {"id": "steel", "name": "Steel", "kind": "background", "price": 0, "group": "Basic"},
+  {"id": "graphite", "name": "Graphite", "kind": "background", "price": 0, "group": "Basic"},
+  {"id": "crimson", "name": "Crimson", "kind": "background", "price": 0, "group": "Basic"},
+  {"id": "philadelphia", "name": "Philadelphia", "kind": "background", "price": 100, "group": "Around the world"},
+  {"id": "new-york", "name": "New York", "kind": "background", "price": 150, "group": "Around the world"},
+  {"id": "paris", "name": "Paris", "kind": "background", "price": 150, "group": "Around the world"},
+  {"id": "giza", "name": "Giza", "kind": "background", "price": 150, "group": "Around the world"},
+  {"id": "tokyo", "name": "Tokyo", "kind": "background", "price": 200, "group": "Around the world"},
+  {"id": "retro-grid", "name": "Retro Grid", "kind": "background", "price": 150, "group": "Straight out of a story"},
+  {"id": "center-court", "name": "Center Court", "kind": "background", "price": 200, "group": "Straight out of a story"},
+  {"id": "night-watch", "name": "Night Watch", "kind": "background", "price": 200, "group": "Straight out of a story"},
+  {"id": "neon-district", "name": "Neon District", "kind": "background", "price": 250, "group": "Straight out of a story"},
+  {"id": "final-form", "name": "Final Form", "kind": "background", "price": 250, "group": "Straight out of a story"},
+];
 
 // Copied from rules/src/rules/badges.py.
 const BADGES = [
@@ -54,7 +73,7 @@ export function createSampleApi({ newPlayer }) {
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const everyDay = WEEK;
   const plans = {};
-  const look = { character: "man", top: "hoodie" };
+  const look = { character: "man", top: "hoodie", background: "steel" };
   const introduction = { username: newPlayer ? null : "Player One", intro_done: !newPlayer };
   let quests = [];
   let history = [];
@@ -139,7 +158,7 @@ export function createSampleApi({ newPlayer }) {
     move: answer((id, date) => { find(id).date = date; }),
     stopRepeating: answer((planId) => { quests = quests.filter((quest) => quest.plan_id !== planId || quest.date <= today); }),
     buy: answer((id) => { record(`buy ${id}`, `Bought: ${item(id).name}`, 0, -item(id).price); look[item(id).kind] = id; }),
-    usePayday: answer(() => { paydaysUsed += 1; paydayUntil = new Date(Date.now() + 864e5).toISOString(); record("payday", "Payday! used: double XP for 24 hours", 0, 0); }),
+    usePayday: answer(() => { paydaysUsed += 1; paydayUntil = new Date(Date.now() + 864e5).toISOString(); record("payday", "Payday! used: 2X XP for 24 hours", 0, 0); }),
     use: answer((id) => { look[item(id).kind] = id; }),
   };
 }

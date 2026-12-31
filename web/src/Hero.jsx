@@ -1,6 +1,7 @@
 import Avatar from "./Avatar.jsx";
 import { endsAt } from "./Badges.jsx";
-import { Coin, Flame } from "./Icon.jsx";
+import Background from "./Background.jsx";
+import Icon, { Coin, Flame, Token } from "./Icon.jsx";
 
 function LevelBar({ player }) {
   return (
@@ -14,14 +15,16 @@ function LevelBar({ player }) {
   );
 }
 
-export default function Hero({ player, doubleUntil, done, total }) {
+export default function Hero({ player, doubleUntil, done, total, onChangeBackground }) {
   return (
     <section className="hero" aria-label="Player">
+      <Background name={player.background} />
       {player.username && <p className="username">{player.username}</p>}
       <LevelBar player={player} />
-      {doubleUntil && <p className="double">Double XP until {endsAt(doubleUntil)}</p>}
+      {doubleUntil && <p className="double"><Token size={44} /><span>Active until {endsAt(doubleUntil)}</span></p>}
       <div className="stage" data-tour="character">
         <Avatar character={player.character} top={player.top} />
+        <button className="scenery" title="Change background" aria-label="Change background" onClick={onChangeBackground}><Icon name="scenery" /></button>
         <dl>
           <div><dt>Today</dt><dd>{done}<small> / {total}</small></dd></div>
           <div><dt>Best streak</dt><dd><Flame /> {player.best_streak}</dd></div>

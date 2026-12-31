@@ -1,4 +1,4 @@
-"""What players can wear, what it costs, and how buying works."""
+"""What players can wear and stand in front of, what it costs, and how buying works."""
 
 from dataclasses import dataclass
 
@@ -10,8 +10,9 @@ from rules.quests import NotAllowed
 class Item:
     id: str
     name: str
-    kind: str  # "character" or "top"; a player uses one of each
+    kind: str  # "character", "top" or "background"; a player uses one of each
     price: int  # in coins; free items are owned from the start
+    group: str | None = None  # a heading within the kind
 
 
 # A week with 10 classes and 3 shifts earns 210 coins.
@@ -25,6 +26,19 @@ ITEMS = {
         Item("tee", "Stripe tee", "top", 60),
         Item("tank", "Red tank", "top", 90),
         Item("longsleeve", "Green long sleeve", "top", 120),
+        Item("steel", "Steel", "background", 0, "Basic"),
+        Item("graphite", "Graphite", "background", 0, "Basic"),
+        Item("crimson", "Crimson", "background", 0, "Basic"),
+        Item("philadelphia", "Philadelphia", "background", 100, "Around the world"),
+        Item("new-york", "New York", "background", 150, "Around the world"),
+        Item("paris", "Paris", "background", 150, "Around the world"),
+        Item("giza", "Giza", "background", 150, "Around the world"),
+        Item("tokyo", "Tokyo", "background", 200, "Around the world"),
+        Item("retro-grid", "Retro Grid", "background", 150, "Straight out of a story"),
+        Item("center-court", "Center Court", "background", 200, "Straight out of a story"),
+        Item("night-watch", "Night Watch", "background", 200, "Straight out of a story"),
+        Item("neon-district", "Neon District", "background", 250, "Straight out of a story"),
+        Item("final-form", "Final Form", "background", 250, "Straight out of a story"),
     )
 }
 

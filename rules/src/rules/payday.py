@@ -26,7 +26,7 @@ def active_until(ledger: Ledger, now: datetime) -> datetime | None:
 
 
 def record_use(ledger: Ledger, now: datetime) -> None:
-    ledger.add(Entry(f"{_KEY}{now.astimezone(timezone.utc).isoformat()}", 0, 0, "Payday! used: double XP for 24 hours"))
+    ledger.add(Entry(f"{_KEY}{now.astimezone(timezone.utc).isoformat()}", 0, 0, "Payday! used: 2X XP for 24 hours"))
 
 
 def _uses(ledger: Ledger) -> list[datetime]:

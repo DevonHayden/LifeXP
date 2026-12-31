@@ -63,6 +63,7 @@ ALTER TABLE player ADD COLUMN intro_done INTEGER NOT NULL DEFAULT 0;
 UPDATE player SET intro_done = 1 WHERE EXISTS (SELECT 1 FROM quests);
 """,
     "ALTER TABLE quests ADD COLUMN titles TEXT NOT NULL DEFAULT '[]';",
+    "ALTER TABLE player ADD COLUMN background TEXT NOT NULL DEFAULT 'steel';",
 )
 
 
@@ -109,11 +110,13 @@ class Game:
     @property
     def look(self) -> dict[str, str]:
         """What the player uses for each kind of shop item."""
-        row = self._connection.execute("SELECT character, top FROM player").fetchone()
-        return {"character": (row and row["character"]) or "man", "top": row["top"] if row else "hoodie"}
+        row = self._connection.execute("SELECT character, top, background FROM player").fetchone()
+        if row is None:
+            return {"character": "man", "top": "hoodie", "background": "steel"}
+        return {**dict(row), "character": row["character"] or "man"}
 
     def use_item(self, kind: str, item_id: str) -> None:
-        column = {"character": "character", "top": "top"}[kind]
+        column = {"character": "character", "top": "top", "background": "background"}[kind]
         self._connection.execute(f"UPDATE player SET {column} = ?", (item_id,))
 
     @property

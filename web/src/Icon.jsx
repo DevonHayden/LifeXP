@@ -14,6 +14,7 @@ const PATHS = {
   book: "M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13",
   gym: "M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12",
   coin: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v8M9.500 10h4M10.500 14h4",
+  scenery: "M4 5h16v14H4zM4 16l4.500-5 4 4.500 2.500-2.500 5 5M15.500 9.500h.01",
   plus: "M12 5v14M5 12h14",
 };
 
@@ -30,6 +31,19 @@ export function Flame() {
     <svg className="flame" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M13 2c.6 3.4-1.2 5.2-2.9 7C8.3 10.9 6 12.900 6 16a6.5 6.5 0 0 0 12.9.6c.2-3-1.1-5-2.5-6.9-.4 1.500-1 2.400-2 3C14.8 8.9 15.4 5 13 2z" />
       <path className="core" d="M12.300 13c.2 1.700-2.300 2.500-2.300 5a2.700 2.700 0 0 0 5.400.2c.1-2.100-1.500-3.200-3.100-5.200z" />
+    </svg>
+  );
+}
+
+/** The 2X token: a gold disc with a notched rim. `size` is its height in pixels. */
+export function Token({ size = 28 }) {
+  return (
+    <svg className="token" viewBox="0 0 100 100" style={{ height: size, width: size }} role="img" aria-label="2X XP">
+      <circle cx="50" cy="50" r="47" fill="#8a5a00" />
+      <circle cx="50" cy="50" r="42" fill="none" stroke="#ffd45c" strokeWidth="10" strokeDasharray="9 4.200" />
+      <circle cx="50" cy="50" r="35" fill="#15181f" stroke="#fff0b8" strokeWidth="3" />
+      <text x="48" y="57" textAnchor="middle" className="token-2x">2X</text>
+      <text x="50" y="74" textAnchor="middle" className="token-xp">XP</text>
     </svg>
   );
 }

@@ -45,6 +45,7 @@ needs its own copy.
 | `rules` | XP, levels, deadlines, repeating quests, streaks and shop prices | Working, with tests |
 | `api` | The server that saves quests and applies the rules | Works for one player |
 | `web` | The screens | Home page and shop |
+| `backgrounds` | Draws the backgrounds | One set of pictures, already in `web` |
 | `avatars` | Draws the characters and shirts | One set of pictures, already in `web` |
 | `schedule_reader` | Turns a schedule into draft quests with AI | Not started |
 | `hosting` | Putting the API, database and hourly check online | Not started |

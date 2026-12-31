@@ -20,11 +20,13 @@ const shop = [
   { id: "wolf", name: "Wolf", kind: "character", price: 300, owned: false, in_use: false },
   { id: "hoodie", name: "Blank hoodie", kind: "top", price: 0, owned: true, in_use: false },
   { id: "tee", name: "Stripe tee", kind: "top", price: 30, owned: false, in_use: false },
+  { id: "steel", name: "Steel", kind: "background", group: "Basic", price: 0, owned: true, in_use: true },
+  { id: "tokyo", name: "Tokyo", kind: "background", group: "Around the world", price: 20, owned: false, in_use: false },
 ];
 
 const player = {
   xp: 70, coins: 35, level: 1, level_xp: 70, level_size: 100, xp_to_next: 30,
-  best_streak: 6, character: "man", top: "hoodie",
+  best_streak: 6, character: "man", top: "hoodie", background: "steel",
   username: "Night Owl", intro_done: true,
 };
 
@@ -267,6 +269,18 @@ test("the shop sells what you can afford", async () => {
   expect(api.buy).toHaveBeenCalledWith("tee");
 });
 
+test("the picture button on the player leads to the backgrounds", async () => {
+  const api = await start({ buy: vi.fn().mockResolvedValue(game({ player: { ...player, background: "tokyo" } })) });
+  const scroll = (Element.prototype.scrollIntoView = vi.fn()); // the test browser cannot scroll
+  fireEvent.click(button("Change background"));
+  await waitFor(() => expect(scroll).toHaveBeenCalled());
+  expect(screen.getByRole("heading", { name: "Around the world" })).toBeTruthy();
+  fireEvent.click(button("Buy Tokyo"));
+  await says("Tokyo acquired. In use now.");
+  expect(api.buy).toHaveBeenCalledWith("tokyo");
+  expect(document.querySelector(".hero > .background").getAttribute("src")).toContain("tokyo");
+});
+
 test("a ready-made log is adjusted, then added at once", async () => {
   const addMany = vi.fn().mockResolvedValue(game());
   await start({ addMany });
@@ -330,7 +344,7 @@ test("badges are announced, and Payday! can be used", async () => {
   fireEvent.click(button("Badges"));
   expect(screen.getByText("1 of 1 earned.")).toBeTruthy();
   fireEvent.click(button("Use Payday!"));
-  await says("Payday! active. All XP doubled for 24 hours.");
+  await says("Payday! active. 2X XP for 24 hours.");
   expect(button("Active").disabled).toBe(true);
   expect(api.usePayday).toHaveBeenCalledOnce();
 });

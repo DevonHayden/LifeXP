@@ -14,7 +14,9 @@ def ledger_with(coins, xp=500):
 
 
 def test_free_items_are_owned_from_the_start():
-    assert {item.id for item in ITEMS.values() if owns(Ledger(), item)} == {"man", "woman", "hoodie"}
+    assert {item.id for item in ITEMS.values() if owns(Ledger(), item)} == {
+        "man", "woman", "hoodie", "steel", "graphite", "crimson",
+    }
 
 
 def test_buying_spends_coins_once_and_never_xp():

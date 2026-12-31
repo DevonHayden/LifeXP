@@ -1,4 +1,4 @@
-import Icon from "./Icon.jsx";
+import Icon, { Token } from "./Icon.jsx";
 import { plural } from "./format.js";
 
 function Medal({ icon }) {
@@ -14,10 +14,10 @@ function Payday({ payday, busy, onUse }) {
   const { ready, active_until: until, days_to_next: days } = payday;
   return (
     <div data-tour="payday" className={`payday ${ready || until ? "" : "empty-item"}`}>
-      <Medal icon="work" />
+      <Token size={84} />
       <div>
         <h3>Payday! <span>×{ready}</span></h3>
-        <p>Double XP for 24 hours.</p>
+        <p>2X XP for 24 hours.</p>
         <p className="hint">{until ? `Active until ${endsAt(until)}.` : `${plural(days, "more day")} of work ${days === 1 ? "earns" : "earn"} the next one.`}</p>
       </div>
       <button className="primary" disabled={busy || !ready || Boolean(until)} onClick={onUse}>{until ? "Active" : "Use Payday!"}</button>

@@ -175,7 +175,8 @@ export default function App({ api = realApi }) {
         </header>
         {/* Phones stack these. Computers put the player on the left, beside either page. */}
         <div className={`columns on-${page}`}>
-          <Hero player={player} doubleUntil={game.payday.active_until} done={today.filter((quest) => quest.result === "done").length} total={today.length} />
+          <Hero player={player} doubleUntil={game.payday.active_until} done={today.filter((quest) => quest.result === "done").length} total={today.length}
+            onChangeBackground={() => { openPage("shop"); setTimeout(() => document.getElementById("backgrounds")?.scrollIntoView({ block: "start" })); }} />
           <div>
             {page === "home" ? (
               <>
@@ -183,7 +184,7 @@ export default function App({ api = realApi }) {
                 <History entries={game.history} />
               </>
             ) : page === "badges" ? (
-              <Badges game={game} busy={busy} onUsePayday={() => change(api.usePayday, () => "Payday! active. All XP doubled for 24 hours.")} />
+              <Badges game={game} busy={busy} onUsePayday={() => change(api.usePayday, () => "Payday! active. 2X XP for 24 hours.")} />
             ) : (
               <Shop game={game} busy={busy}
                 onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} acquired. In use now.`)}

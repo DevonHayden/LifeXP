@@ -10,9 +10,9 @@ const STEPS = {
   form: { target: "form", title: "Define the quest", text: "Pick an activity or write one. Then rank it. A higher rank pays more XP and costs more to miss. No ideas? Open Ready-made log.", next: null },
   quest: { hint: "Select your quest", title: "Quest logged", text: "Blue is what you gain. Red is what you lose. Do it in real life, then choose Done. Deadline: the end of the next day.", next: "shop" },
   shop: { target: "nav-shop", hint: "Open the Shop", action: true },
-  wolf: { target: "wolf", hint: "Select the wolf", title: "Spend coins here", text: "Coins buy characters and shirts. The wolf costs 300. Earn it.", next: "badges" },
+  wolf: { target: "wolf", hint: "Select the wolf", title: "Spend coins here", text: "Coins buy characters, shirts and backgrounds. The wolf costs 300. Earn it.", next: "badges" },
   badges: { target: "nav-badges", hint: "Open Badges", action: true },
-  payday: { target: "payday", hint: "Select Payday!", title: "Proof of work", text: "Badges record what you have done. Some unlock items. Go to work on 10 days, and Payday! doubles your XP for 24 hours.", next: "home" },
+  payday: { target: "payday", hint: "Select Payday!", title: "Proof of work", text: "Badges record what you have done. Some unlock items. Go to work on 10 days, and you get a 2X token: twice the XP for 24 hours.", next: "home" },
   home: { target: "nav-home", hint: "Return Home", action: true },
   end: { title: "Introduction complete", text: "You are free to go. Your quests are waiting.", next: "finish" },
 };

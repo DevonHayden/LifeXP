@@ -58,7 +58,7 @@ def wolf():
         def side(y, z):
             ray = P((0, y, z), (.16, y, z), .0004)
             return float(ray.x[np.argmax(mask(ray)[:, 0, 0] > 0), 0, 0])
-        line = [(s * side(y, z), y, z, r) for y, z, r in [(y, HZ - .082 + .0045 * ((y + .215) / .045) ** 2, .0042) for y in np.linspace(-.262, -.168, 12)]]
+        line = [(s * side(y, z), y, z, r) for y, z, r in [(y, HZ - .090 + .020 * ((y + .222) / .062) ** 2, .0036) for y in np.linspace(-.284, -.160, 18)]]
         parts[f"smile{s}"] = ("nose", (-.10, -.32, HZ - .12), (.10, -.1, HZ - .04), lambda p, line=line: path(p, line, .002))
 
     for s in (-1, 1):

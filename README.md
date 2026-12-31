@@ -56,5 +56,7 @@ needs its own copy.
 3. `rules` checks the deadline and works out the XP and coins.
 4. `api` saves the result and answers with the updated game, and `web` shows it.
 
+Repeating quests are created a week ahead, one for each day.
+
 Your quests are saved in `data/lifexp.db` on the computer running LifeXP. Git
 ignores that file, so it isn't copied to GitHub or to your other computer yet.

@@ -24,9 +24,33 @@ def crease(p, pts, width, depth, front=True):
     return depth * out * side
 
 
+def pose(name, v, undo=False):
+    """Moves points from standing straight into a relaxed stance. The head stays rigid,
+    so undo can find where the flat face goes."""
+    v = np.array(v, float)
+    turn, tilt, pivot = np.radians(9), np.radians(-3.5), np.array([0, .01, 1.50])
+    cz, sz, cy, sy = np.cos(turn), np.sin(turn), np.cos(tilt), np.sin(tilt)
+    R = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    if undo:
+        return (v - pivot) @ R + pivot
+    head = (v - pivot) @ R.T + pivot
+    if name in ("head", "hair"):
+        return head
+    x, z = v[:, 0].copy(), v[:, 2].copy()
+    ease = lambda a, c: (lambda t: t * t * (3 - 2 * t))(np.clip((z - a) / (c - a), 0, 1))
+    v[:, 0] += -.026 * ease(.10, .92) * (1 - ease(.95, 1.40))          # weight on one leg
+    v[:, 2] += x * .055 * ease(1.05, 1.36) - x * .05 * ease(.60, .88) * (1 - ease(.92, 1.05))
+    if name == "neck":
+        w = ease(1.45, 1.56)[:, None]
+        return v * (1 - w) + head * w
+    return v
+
+
 def arm_points(b, s, g=0.0):
     x, r = b["shoulder"], b["arm"]
-    return [(s * (x - .030), .012, 1.398, r + .006 + g), (s * (x + .058), .020, 1.165, r - .002 + g), (s * (x + .078), -.040, .945, r - .012 + g)]
+    if s < 0:    # this hand is in a pocket
+        return [(-(x - .030), .012, 1.398, r + .006 + g), (-(x + .088), .062, 1.172, r - .002 + g), (-(b["hip"] + .030), -.034, .962, r - .012 + g)]
+    return [(s * (x - .030), .012, 1.398, r + .006 + g), (s * (x + .052), .026, 1.165, r - .002 + g), (s * (x + .060), -.050, .950, r - .012 + g)]
 
 
 def upper(p, b, g=0.0, low=.93):
@@ -129,37 +153,44 @@ def hair_woman(parts):
 def hand(parts, b, s, bare):
     wx, wy, wz, _ = arm_points(b, s)[2]
     r = b["arm"]
+    if s < 0:
+        parts["hand-1"] = ("skin", (wx - .07, wy - .09, wz - .13), (wx + .10, wy + .08, wz + .11), lambda p: path(
+            p, [(wx, wy, wz + .02, r - .016), (wx + .010, wy - .004, wz - .020, r - .016), (wx + .040, wy - .008, wz - .085, .030)], .02))
+        return
 
     def f(p):
         d = cap(p, (wx, wy, wz + (.02 if bare else .005)), (wx, wy - .006, wz - .010), r - .016, r - .020)
         d = join(d, ell(p, (wx - s * .001, wy - .012, wz - .052), (.019, .035, .042)), .02)
-        for fy, fl, bend in ((-.036, .066, .010), (-.014, .078, .014), (.008, .074, .018), (.028, .058, .022)):
-            d = join(d, path(p, [(wx, wy - .010 + fy * .9, wz - .075, .0105), (wx - s * bend * .3, wy - .014 + fy, wz - .078 - fl * .5, .0098), (wx - s * bend, wy - .012 + fy, wz - .076 - fl, .0070)], .004), .006)
-        return join(d, path(p, [(wx - s * .004, wy - .034, wz - .028, .0125), (wx - s * .014, wy - .062, wz - .064, .0110), (wx - s * .016, wy - .066, wz - .096, .0075)], .005), .010)
+        for fy, fl, bend in ((-.031, .046, .030), (-.011, .052, .034), (.009, .048, .036), (.027, .040, .036)):
+            d = join(d, path(p, [(wx + s * .002, wy - .010 + fy * .95, wz - .072, .0125), (wx - s * .002, wy - .013 + fy, wz - .074 - fl * .75, .0118), (wx - s * bend, wy - .010 + fy, wz - .076 - fl, .0095)], .004), .006)
+        return join(d, path(p, [(wx - s * .004, wy - .034, wz - .028, .0125), (wx - s * .012, wy - .054, wz - .062, .0115), (wx - s * .020, wy - .052, wz - .098, .0085)], .005), .010)
     parts[f"hand{s}"] = ("skin", (wx - .07, wy - .11, wz - .18), (wx + .07, wy + .08, wz + .11), f)
 
 
 def legs(parts, b):
-    r, out = b["leg"], .094 if b is S["man"] else .082
+    r, wide = b["leg"], .094 if b is S["man"] else .082
+    foot = {-1: wide - .012, 1: wide + .022}    # the relaxed leg stands further out
 
     def sweats(p):
-        d = torso(p, [(.86, b["hip"] + .008, .100, .004), (.93, b["hip"] + .008, .102, .004), (1.02, b["waist"] - .004, .088, .002)])
+        d = torso(p, [(.80, b["hip"] - .030, .070, .004), (.86, b["hip"] + .004, .096, .004), (.93, b["hip"] + .008, .102, .004), (1.02, b["waist"] - .004, .088, .002)])
+        px, py, pz, _ = arm_points(b, -1)[2]
+        d = join(d, ell(p, (px + .040, py - .006, pz - .095), (.040, .046, .062)), .04)      # the hand in the pocket
         for s in (-1, 1):
-            leg = path(p, [(s * (out - .012), .004, .880, r + .014), (s * (out + .008), -.010, .500, r - .008), (s * (out + .022), .012, .175, r - .012), (s * (out + .024), .012, .135, r - .030)], .05)
+            out = foot[s]
+            leg = path(p, [(s * (wide - .012), .004, .880, r + .014), (s * (wide + (out - wide) * .6 + .008), -.010 - (.022 if s > 0 else 0), .500, r - .008), (s * (out + .022), .012, .175, r - .012), (s * (out + .024), .012, .135, r - .030)], .05)
             x = s * out
             for z, k in ((.205, 1), (.168, -1)):    # cloth stacking at the ankle
                 leg = leg + crease(p, [(x - .07, z + .012 * k), (x + .02, z - .010 * k), (x + .10, z + .016 * k)], .011, .010)
             leg = leg + crease(p, [(x - s * .055, .545), (x + s * .010, .520), (x + s * .055, .530)], .012, .008) \
                 + crease(p, [(x - s * .050, .462), (x + s * .020, .440), (x + s * .062, .462)], .012, .008) \
-                + crease(p, [(x - s * .070, .835), (x - s * .010, .775), (x + s * .050, .745)], .014, .009) \
                 + crease(p, [(x + s * .058, .70), (x + s * .040, .60), (x + s * .058, .42)], .012, .006)
-            d = join(d, leg, .012)
-        return d + crease(p, [(0, .93), (.004, .87), (0, .82)], .010, .008)
+            d = join(d, leg, .012 + .060 * np.clip((p.z - .76) / .08, 0, 1) * np.clip((.94 - p.z) / .06, 0, 1))
+        return d
     parts["sweats"] = ("sweats", (-.27, -.17, .10), (.27, .17, 1.03), sweats)
     for s in (-1, 1):
-        ax = s * (out + .024)
+        ax = s * (foot[s] + .024)
         parts[f"cuff{s}"] = ("sweats_rib", (ax - .08, -.08, .06), (ax + .08, .10, .16), lambda p, ax=ax: ribs(p, ax, .012, cap(p, (ax, .012, .098), (ax, .012, .135), .043, .047)))
-        t = s * .020
+        t = s * (.014 if s < 0 else .034)
         parts[f"shoe{s}"] = ("shoe", (ax - .10, -.22, .02), (ax + .10, .12, .15), lambda p, ax=ax, t=t: np.maximum(join(
             join(ell(p, (ax + t, -.090, .046), (.045, .088, .040)), ell(p, (ax, .030, .066), (.040, .060, .052)), .05), cap(p, (ax, .006, .08), (ax, .012, .118), .040, .043), .025), .028 - p.z))
         parts[f"sole{s}"] = ("sole", (ax - .10, -.22, -.01), (ax + .10, .12, .06), lambda p, ax=ax, t=t: both(join(

@@ -46,7 +46,7 @@ main > header { position: sticky; top: 0; z-index: 2; display: flex; justify-con
 .wallet { font-weight: 600; }
 .loading { display: grid; place-items: center; min-height: 100vh; padding: 24px; border: 0; text-align: center; }
 
-.hero { padding: 20px 20px 0; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse 60% 46% at 50% 66%, #2b3a50, transparent), linear-gradient(#10141a, #161c25); }
+.hero { padding: 20px 20px 0; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse 62% 58% at 50% 62%, #6d8bb0, #41587a 45%, transparent), linear-gradient(#10141a, #1c2634); }
 .level { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: center; }
 .level-number { grid-row: span 2; display: flex; align-items: baseline; gap: 8px; font: 600 20px/1 var(--condensed); color: var(--soft); }
 .level-number b { font-size: 56px; line-height: .85; color: var(--ink); }
@@ -60,13 +60,13 @@ main > header { position: sticky; top: 0; z-index: 2; display: flex; justify-con
 .stage .avatar { transform-origin: bottom; animation: breathe 4s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scaleY(1.008); } }
 .stage dl { position: absolute; right: 0; bottom: 28px; display: grid; gap: 14px; text-align: right; }
-.stage dt { color: var(--soft); font-size: 14px; }
+.stage dt { color: #c3cddb; font-size: 14px; }
 .stage dd { font: 700 28px/1.1 var(--condensed); }
 .stage small { color: var(--soft); font-size: 20px; }
 .choose { padding: 26px 0; text-align: center; }
 .choose p { color: var(--soft); }
 .choose div { display: flex; justify-content: center; gap: 16px; margin-top: 18px; }
-.choose button { flex-direction: column; padding: 18px 34px; border-radius: 16px; background: rgb(11 13 17 / .4); }
+.choose button { flex-direction: column; padding: 18px 34px; border-radius: 16px; background: rgb(20 30 44 / .25); }
 .choose .avatar { height: 280px; }
 
 .log { padding: 20px; }
@@ -127,8 +127,9 @@ legend { margin-bottom: 6px; }
 .shop { display: grid; gap: 32px; padding: 20px; }
 .shop ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 12px; }
 .item { display: grid; justify-items: center; gap: 4px; padding-bottom: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; text-align: center; }
+.item h4 { font-size: 16px; }
 .item button { margin-top: 8px; padding: 0 14px; }
-.picture { display: grid; place-items: end center; width: 100%; height: 210px; margin-bottom: 8px; background: linear-gradient(#1a212b, #222c39); overflow: hidden; }
+.picture { display: grid; place-items: end center; width: 100%; height: 210px; margin-bottom: 8px; background: linear-gradient(#41587a, #5d7a9e); overflow: hidden; }
 .picture .avatar { height: 196px; }
 .picture .avatar-wolf { height: 160px; margin-bottom: 14px; }
 .item-top .picture { place-items: start center; }

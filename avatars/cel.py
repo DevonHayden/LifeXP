@@ -9,19 +9,19 @@ import anime, animals
 
 TURN = math.radians(-20)
 # material: lit, shadow, deep shadow
-TONES = dict(skin=("E9B48C", "C4805F", "9C5A47"), hair=("3A2F35", "221A22", "141016"), top=("C9CED8", "959DB0", "6C748A"), top_rib=("B7BDCA", "868EA2", "626A80"),
-             sweats=("8F96A8", "646B80", "474D61"), sweats_rib=("80879A", "5A6176", "40465A"), shoe=("F4F6FA", "B4BCCD", "8790A6"), fur=("8C96AB", "5B6480", "434A63"), fur_light=("F1F4FA", "B9C2D6", "8E98B2"), fur_dark=("454C60", "2C3143", "1E2230"), nose=("2A2730", "17151C", "17151C"),
+TONES = dict(skin=("E9B48C", "C4805F", "9C5A47"), hair=("3A2F35", "221A22", "141016"), top=("343843", "1E2028", "1E2028"), top_rib=("2B2E38", "191B22", "191B22"),
+             sweats=("2A2D37", "181A21", "181A21"), sweats_rib=("23262F", "15171D", "15171D"), shoe=("F4F6FA", "B4BCCD", "8790A6"), fur=("8C96AB", "5B6480", "434A63"), fur_light=("F1F4FA", "B9C2D6", "8E98B2"), fur_dark=("454C60", "2C3143", "1E2230"), nose=("2A2730", "17151C", "17151C"),
              iris=("F2B53C", "D98A22", "B96A18"), eye=("120C10",) * 3, glint=("FFFFFF",) * 3, sole=("FFFFFF", "C3CAD8", "949DB1"))
 
 TOPS = dict(
-    tee=dict(top=("3A3F4C", "20232D", "15171E"), accent=("F2F4F9", "A9B1C4", "8089A0")),
+    tee=dict(top=("F1F3F8", "B9C1D2", "B9C1D2"), accent=("2F3440", "1C1F28", "1C1F28")),
     longsleeve=dict(top=("3E9A74", "23634F", "17443A")),
     tank=dict(top=("EE5A45", "A8322F", "742226")),
 )
 
 def rgb(h): return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float) / 255
 
-def passes(parts, w, h, loc, target, lens, step):
+def passes(parts, w, h, loc, target, lens, step, person):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"; s.cycles.samples = 1; s.cycles.use_denoising = False; s.cycles.max_bounces = 0
@@ -49,6 +49,7 @@ def passes(parts, w, h, loc, target, lens, step):
             for e in (0, -1): k[ax] = e; v[tuple(k)] = np.maximum(v[tuple(k)], st)
         if v.min() >= 0: print("EMPTY", name); continue
         vs, fs = mesh(p, v)
+        if person: vs = anime.pose(name, vs)
         me = bpy.data.meshes.new(name); me.from_pydata(vs.tolist(), [], fs.tolist()); me.update()
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(m)
         ob = bpy.data.objects.new(name, me); ob.parent = root; ob.pass_index = i + 1; s.collection.objects.link(ob)
@@ -83,46 +84,44 @@ def draw(kind, top, out, q=1.0, view="full"):
     w, h = int(w * q) * k, int(h * q) * k
     cam = ((0, -5.2, .95), (.09, 0, .47), 118) if kind == "wolf" else ((0, -7.2, 1.20), (.0, 0, .93), 122) if view == "full" else ((0, -4, 1.66), (0, 0, 1.62), 330)
     parts = animals.wolf() if kind == 'wolf' else anime.person(kind, top)
-    names, idx, pos, nor, lit, dep = passes(parts, w, h, *cam, .0045)
+    names, idx, pos, nor, lit, dep = passes(parts, w, h, *cam, .0045, kind != "wolf")
     unit = h / 1200 if view == "full" else h / 440     # pixels per drawing unit
     solid = idx > 0
     mats = [None] + [parts[n][0] for n in names]
     # smooth the light a little so shadow edges are clean, separately on each part
     light = lit.copy()
-    sig = 1.6 * unit
-    blur = np.zeros_like(lit)
+    # broad light decides the two tones; what it leaves out is the folds, drawn as lines
+    sig = 5.0 * unit
+    blur = np.zeros_like(lit); fine = np.zeros_like(lit)
     for i in np.unique(idx[solid]):
         a = idx == i; ys, xs = np.where(a); pad = int(4 * sig) + 1
         sl = slice(max(ys.min() - pad, 0), ys.max() + pad), slice(max(xs.min() - pad, 0), xs.max() + pad)
-        num = nd.gaussian_filter((light[sl] * a[sl]).astype(np.float32), sig); den = nd.gaussian_filter(a[sl].astype(np.float32), sig)
-        r = num / np.maximum(den, 1e-4); blur[sl][a[sl]] = r[a[sl]]
+        for target, size in ((blur, sig if mats[i] not in ("skin", "hair") else sig * .5), (fine, 1.2 * unit)):
+            num = nd.gaussian_filter((light[sl] * a[sl]).astype(np.float32), size); den = nd.gaussian_filter(a[sl].astype(np.float32), size)
+            r = num / np.maximum(den, 1e-4); target[sl][a[sl]] = r[a[sl]]
     col = np.zeros((*idx.shape, 3))
-    e = .035
     face_i = names.index("head") + 1
     person = kind != "wolf"
     for i, m in enumerate(mats):
         if not m: continue
         a = idx == i
         if not a.any(): continue
-        c0, c1, c2 = map(rgb, tones[m])
+        c0, c1, _ = map(rgb, tones[m])
         v = blur[a][:, None]
-        t1, t2 = {"hair": (.42, .10), "skin": (.30, .02)}.get(m, (.40, .06))
-        lit_ = soft(v, t1 - e, t1 + e); mid = soft(v, t2 - e * .6, t2 + e * .6)
-        base = c0 * (.93 + .10 * np.clip(v, 0, 1))                       # gentle gradient inside the lit tone
-        sh = c1 * (.95 + .12 * np.clip(v / t1, 0, 1))
-        dark = c1 * .45 + c2 * .55
-        col[a] = np.where(lit_ > 0, sh * (1 - lit_) + base * lit_, sh * mid + dark * (1 - mid)) if True else base
-    view_dir = np.array(cam[0]) - pos; view_dir /= np.linalg.norm(view_dir, axis=-1, keepdims=True) + 1e-9
-    facing = (nor * view_dir).sum(-1)
-    # cool rim light from behind on the right
-    rim = soft(1 - facing, .62, .78) * soft(nor[..., 0], .25, .5) * solid * ((idx != face_i) | (not person))
-    rim_c = np.array([.80, .90, 1.0])
-    col = col * (1 - .42 * rim[..., None]) + rim_c * .42 * rim[..., None]
+        cutoff = {"hair": .36, "skin": .22}.get(m, .26)
+        if m in ("top", "sweats"):      # a shadow too small to read as one is only a smudge
+            spots, _ = nd.label(a & (blur < cutoff + .02))
+            small = np.bincount(spots.ravel()) < (26 * unit) ** 2
+            v = np.where(small[spots[a]][:, None], 1, v)
+        lit_ = soft(v, cutoff - .012, cutoff + .012)
+        col[a] = c1 * (1 - lit_) + c0 * lit_
     # hair shine: a band around the crown
     hair = np.isin(idx, [i for i, m in enumerate(mats) if m == "hair"])
     if person:
         c, s_ = math.cos(-TURN), math.sin(-TURN)
         lx = pos[..., 0] * c - pos[..., 1] * s_; ly = pos[..., 0] * s_ + pos[..., 1] * c; lz = pos[..., 2]
+        flat = anime.pose("head", np.stack([lx, ly, lz], -1).reshape(-1, 3), undo=True).reshape(*lx.shape, 3)
+        lx, ly, lz = flat[..., 0], flat[..., 1], flat[..., 2]
         wave = .010 * np.sin(np.arctan2(lx, -ly) * 13) + .005 * np.sin(np.arctan2(lx, -ly) * 29)
         band = soft(.012 - abs(lz - (anime.HEAD + .083) - wave), -.001, .001) * soft(blur, .30, .5) * hair
         col = col * (1 - .55 * band[..., None]) + rgb("8C7F92") * .55 * band[..., None]
@@ -142,17 +141,13 @@ def draw(kind, top, out, q=1.0, view="full"):
     g = group[idx]
     parts_e = ((dx(g) + dy(g)) > 0) & ~sil
     dz = np.where(solid, dep, 0); step_ = ((dx(dz) + dy(dz)) > .016) & (dep < 100) & ~sil & ((idx != face_i) | (not person))
-    crease = np.zeros_like(solid)
-    r = max(1, int(1.2 * unit))
-    for ax in (0, 1):
-        n2 = np.roll(nor, r, ax); same = (np.roll(idx, r, ax) == idx) & solid
-        crease |= ((nor * n2).sum(-1) < .80) & same
-    crease &= ~np.isin(idx, [face_i])
+    folds = np.isin(idx, [i for i, m in enumerate(mats) if m in ("top", "sweats")]) & (blur - fine > .17)
+    folds = nd.binary_opening(folds, iterations=max(1, int(.5 * unit)))
     dist = lambda m: nd.distance_transform_edt(~m)
     lw = lambda m, wpx: 1 - soft(dist(m), wpx * unit - .8, wpx * unit + .8)
     line = np.maximum(lw(sil, 1.55), lw(parts_e | step_, 1.0))
-    if crease.any(): line = np.maximum(line, .0 * crease)
-    ink = np.zeros_like(col) + rgb("17131C")
+    line = np.maximum(line, .75 * nd.gaussian_filter(folds.astype(float), .5 * unit))
+    ink = np.zeros_like(col) + rgb("0B0A0F")
     near = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True)
     full = col[near[0], near[1]]
     inked = full * .22 + ink * .78

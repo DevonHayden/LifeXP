@@ -25,6 +25,7 @@ const shop = [
 const player = {
   xp: 70, coins: 35, level: 1, level_xp: 70, level_size: 100, xp_to_next: 30,
   best_streak: 6, character: "man", top: "hoodie",
+  username: "Night Owl", intro_done: true,
 };
 
 const game = (changes = {}) => ({
@@ -75,7 +76,7 @@ test("finishing a quest shows what the server answered", async () => {
   });
   const api = await start({ setResult: vi.fn().mockResolvedValue(after) });
   fireEvent.click(button("Finish Work a shift"));
-  await says("Level up! You reached level 2.");
+  await says("Level up. You are now level 2.");
   expect(api.setResult).toHaveBeenCalledWith("shift", "done");
   expect(screen.getByText("140 XP to level 3")).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(button("Undo Work a shift")));
@@ -89,10 +90,10 @@ test("cancelling and undoing", async () => {
   });
   fireEvent.click(button("More for Work a shift"));
   fireEvent.click(button("Cancel quest"));
-  await says("Work a shift cancelled. You didn't lose any XP.");
+  await says("Work a shift cancelled. No XP lost.");
   await waitFor(() => expect(button("Undo Work a shift").disabled).toBe(false));
   fireEvent.click(button("Undo Work a shift"));
-  await says("Work a shift is open again.");
+  await says("Work a shift reopened.");
   expect(api.undo).toHaveBeenCalledWith("shift");
 });
 
@@ -112,7 +113,7 @@ test("a common activity fills in the name and rating", async () => {
   fireEvent.change(screen.getByLabelText("Common activities"), { target: { value: "Go to class" } });
   fireEvent.change(screen.getByLabelText("Time, if it has one"), { target: { value: "09:30" } });
   fireEvent.click(button("Add quest"));
-  await says("Go to class added for Thursday, January 14.");
+  await says("Go to class logged for Thursday, January 14.");
   expect(api.add).toHaveBeenCalledWith({ name: "Go to class", rating: 3, date: "2027-01-14", start_time: "09:30", repeat_days: [] });
   expect(button("Add a quest")).toBeTruthy();
 });
@@ -132,7 +133,7 @@ test("yesterday's finished quests are tucked away", async () => {
 
 test("quests missed since last time are announced", async () => {
   await start({ open: vi.fn().mockResolvedValue(game({ just_missed: [{ xp: -20 }, { xp: -5 }] })) });
-  expect(screen.getByRole("status").textContent).toBe("You missed 2 quests: −25 XP.");
+  expect(screen.getByRole("status").textContent).toBe("2 quests missed. −25 XP. Noted.");
 });
 
 test("ratings can switch between stars and ranks", async () => {
@@ -168,7 +169,7 @@ test("adding a repeating quest needs at least one day", async () => {
   expect(button("Add quest").disabled).toBe(true);
   fireEvent.click(screen.getByLabelText("Mon"));
   fireEvent.click(button("Add quest"));
-  await says("Read added. Repeats: Mon.");
+  await says("Read logged. Repeats: Mon.");
   expect(api.add.mock.calls[0][0].repeat_days).toEqual(["mon"]);
 });
 
@@ -181,19 +182,63 @@ test("stopping a repeating quest asks first", async () => {
   fireEvent.click(button("Stop repeating"));
   expect(api.stopRepeating).not.toHaveBeenCalled();
   fireEvent.click(button("Stop repeating"));
-  await says("Work out won't repeat any more.");
+  await says("Work out will not repeat.");
   expect(api.stopRepeating).toHaveBeenCalledWith("gym");
 });
 
-test("a new player picks a character first", async () => {
-  const api = await start({
-    open: vi.fn().mockResolvedValue(game({ player: { ...player, character: null } })),
-    use: vi.fn().mockResolvedValue(game()),
-  });
-  fireEvent.click(button(/Male$/));
-  await says("Male character chosen.");
-  expect(api.use).toHaveBeenCalledWith("man");
-  expect(screen.getByAltText("Male character")).toBeTruthy();
+const newPlayer = { ...player, xp: 0, coins: 0, username: null, intro_done: false };
+
+test("a new player is greeted, names themselves and is guided to a first quest", async () => {
+  const named = { ...newPlayer, username: "Night Owl" };
+  const api = {
+    choices: vi.fn().mockResolvedValue(choices),
+    open: vi.fn().mockResolvedValue(game({ quests: [], player: newPlayer })),
+    setUsername: vi.fn().mockResolvedValue(game({ quests: [], player: named })),
+    add: vi.fn().mockResolvedValue(game({ quests: [shift], player: named })),
+    finishIntro: vi.fn().mockResolvedValue(game({ quests: [shift] })),
+  };
+  render(<App api={api} />);
+  fireEvent.change(await screen.findByLabelText("Username"), { target: { value: "Night Owl" } });
+  fireEvent.click(button("Continue"));
+  for (let slide = 1; slide <= 5; slide++) {
+    await screen.findByLabelText(`Slide ${slide} of 5`);
+    fireEvent.click(button("Next"));
+  }
+  expect(screen.getByText(/Welcome, Night Owl/)).toBeTruthy();
+  fireEvent.click(button("Enter LifeXP"));
+
+  fireEvent.click(button("Next"));
+  fireEvent.click(button("Shop")); // not yet: the tour only lets its own step be used
+  expect(screen.getByText("Quest log")).toBeTruthy();
+  fireEvent.click(button("Next"));
+  expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  fireEvent.click(button("Add a quest"));
+  await screen.findByRole("dialog", { name: "Define the quest" });
+  fireEvent.change(screen.getByLabelText("Quest name"), { target: { value: "Work a shift" } });
+  fireEvent.click(button("Add quest"));
+  await screen.findByRole("dialog", { name: "Quest logged" });
+  fireEvent.click(button("Next"));
+  fireEvent.click(button("Shop"));
+  fireEvent.click(button("Next"));
+  fireEvent.click(button("Home"));
+  fireEvent.click(button("Start playing"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.finishIntro).toHaveBeenCalledOnce();
+});
+
+test("a player who left partway goes back to the tour", async () => {
+  await start({ open: vi.fn().mockResolvedValue(game({ player: { ...newPlayer, username: "Night Owl" } })) });
+  expect(screen.getByRole("dialog", { name: "Your level" })).toBeTruthy();
+});
+
+test("the introduction can be replayed and left at any time", async () => {
+  const api = await start({ finishIntro: vi.fn(), setUsername: vi.fn().mockResolvedValue(game()) });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(button("Guide"));
+  expect(screen.getByLabelText("Username").value).toBe("Night Owl");
+  fireEvent.click(button("Leave"));
+  expect(screen.getByText("Quest log")).toBeTruthy();
+  expect(api.finishIntro).not.toHaveBeenCalled();
 });
 
 test("the shop sells what you can afford", async () => {
@@ -201,6 +246,6 @@ test("the shop sells what you can afford", async () => {
   fireEvent.click(button("Shop"));
   expect(button("Need 265 more").disabled).toBe(true);
   fireEvent.click(button("Buy Stripe tee"));
-  await says("Stripe tee is yours, and it's in use.");
+  await says("Stripe tee acquired. In use now.");
   expect(api.buy).toHaveBeenCalledWith("tee");
 });

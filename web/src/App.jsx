@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import Hero from "./Hero.jsx";
 import Icon, { Coin } from "./Icon.jsx";
+import Intro from "./Intro.jsx";
 import QuestLog from "./QuestLog.jsx";
 import Shop from "./Shop.jsx";
+import Tour from "./Tour.jsx";
 import { api as realApi } from "./api.js";
 import { formatDate, formatDays, plural, signed } from "./format.js";
 
 const PAGES = [["home", "Home"], ["shop", "Shop"]];
 
 function resultMessage(before, after, quest, result) {
-  if (after.player.level > before.player.level) return `Level up! You reached level ${after.player.level}.`;
-  if (result === "done") return `${quest.name} done: +${quest.xp_gained} XP and ${plural(quest.coins, "coin")}.`;
-  return `${quest.name} cancelled. You didn't lose any XP.`;
+  if (after.player.level > before.player.level) return `Level up. You are now level ${after.player.level}.`;
+  if (result === "done") return `${quest.name} complete. +${quest.xp_gained} XP. +${plural(quest.coins, "coin")}.`;
+  return `${quest.name} cancelled. No XP lost.`;
 }
 
 function missedMessage(missed) {
   const xp = missed.reduce((total, entry) => total + entry.xp, 0);
-  return `You missed ${missed.length === 1 ? "a quest" : `${missed.length} quests`}: ${xp ? `${signed(xp)} XP` : "no XP lost"}.`;
+  return `${plural(missed.length, "quest")} missed. ${xp ? `${signed(xp)} XP. Noted` : "No XP left to take"}.`;
 }
 
 function History({ entries }) {
@@ -33,7 +35,7 @@ function History({ entries }) {
             </li>
           ))}
         </ol>
-      ) : <p>Every change to your XP and coins will show up here.</p>}
+      ) : <p>No activity yet. I am waiting.</p>}
     </section>
   );
 }
@@ -44,6 +46,7 @@ export default function App({ api = realApi }) {
   const [page, setPage] = useState("home");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [intro, setIntro] = useState(null); // null, "screens" or "tour"
   const nextFocus = useRef(null);
 
   // Send one change, show the updated game, then say what happened.
@@ -68,6 +71,9 @@ export default function App({ api = realApi }) {
         const [options, opened] = await Promise.all([api.choices(), api.open()]);
         setChoices(options);
         setGame(opened);
+        // A new player gets the introduction. One who left partway goes back to the tour.
+        const { intro_done, username } = opened.player;
+        if (!intro_done) setIntro((current) => current ?? (username ? "tour" : "screens"));
         if (opened.just_missed.length) setMessage(missedMessage(opened.just_missed));
       } catch (problem) {
         setMessage(problem.message);
@@ -114,23 +120,47 @@ export default function App({ api = realApi }) {
   }
 
   const questActions = {
-    onAdd: (quest) => change(() => api.add(quest), () => (quest.repeat_days.length
-      ? `${quest.name} added. Repeats: ${formatDays(quest.repeat_days)}.`
-      : `${quest.name} added for ${formatDate(quest.date)}.`)),
+    onAdd: (quest) => change(() => api.add(quest), () => {
+      if (intro) return ""; // the tour says it instead
+      return quest.repeat_days.length
+        ? `${quest.name} logged. Repeats: ${formatDays(quest.repeat_days)}.`
+        : `${quest.name} logged for ${formatDate(quest.date)}.`;
+    }),
     onResult: (quest, result) => onQuest(quest, () => api.setResult(quest.id, result), (after) => resultMessage(game, after, quest, result)),
-    onUndo: (quest) => onQuest(quest, () => api.undo(quest.id), () => `${quest.name} is open again.`),
+    onUndo: (quest) => onQuest(quest, () => api.undo(quest.id), () => `${quest.name} reopened.`),
     onMove: (quest, date) => onQuest(quest, () => api.move(quest.id, date), () => `${quest.name} moved to ${formatDate(date)}.`),
-    onStop: (quest) => onQuest(quest, () => api.stopRepeating(quest.plan_id), () => `${quest.name} won't repeat any more.`),
+    onStop: (quest) => onQuest(quest, () => api.stopRepeating(quest.plan_id), () => `${quest.name} will not repeat.`),
   };
+
+  const replay = player.intro_done;
+
+  function startTour() {
+    openPage("home");
+    setIntro("tour");
+  }
+
+  async function finishIntro() {
+    if (!replay) await change(api.finishIntro, () => "");
+    openPage("home");
+    setIntro(null);
+  }
+
+  if (intro === "screens") {
+    return (
+      <Intro player={player} message={message} busy={busy} onDone={startTour} onLeave={replay ? () => setIntro(null) : null}
+        onUsername={(username) => change(() => api.setUsername(username), () => "")} />
+    );
+  }
 
   return (
     <div className="app">
       <nav aria-label="Pages">
         <p className="logo"><span>Life</span><b>XP</b></p>
         {PAGES.map(([id, name]) => (
-          <button key={id} title={name} aria-current={page === id ? "page" : undefined} onClick={() => openPage(id)}><Icon name={id} /><span>{name}</span></button>
+          <button key={id} title={name} data-tour={`nav-${id}`} aria-current={page === id ? "page" : undefined} onClick={() => openPage(id)}><Icon name={id} /><span>{name}</span></button>
         ))}
         <button disabled title="Friends, coming in a later phase"><Icon name="friends" /><span>Friends</span></button>
+        <button title="Guide: replay the introduction" onClick={() => setIntro("screens")}><Icon name="guide" /><span>Guide</span></button>
       </nav>
 
       <main>
@@ -140,8 +170,7 @@ export default function App({ api = realApi }) {
         </header>
         {/* Phones stack these. Computers put the player on the left, beside either page. */}
         <div className={`columns on-${page}`}>
-          <Hero player={player} busy={busy} done={today.filter((quest) => quest.result === "done").length} total={today.length}
-            onChoose={(id, name) => change(() => api.use(id), () => `${name} character chosen.`)} />
+          <Hero player={player} busy={busy} done={today.filter((quest) => quest.result === "done").length} total={today.length} />
           <div>
             {page === "home" ? (
               <>
@@ -150,13 +179,14 @@ export default function App({ api = realApi }) {
               </>
             ) : (
               <Shop game={game} busy={busy}
-                onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} is yours, and it's in use.`)}
-                onUse={(item) => change(() => api.use(item.id), () => `Now using: ${item.name}.`)} />
+                onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} acquired. In use now.`)}
+                onUse={(item) => change(() => api.use(item.id), () => `${item.name} in use.`)} />
             )}
           </div>
         </div>
       </main>
 
+      {intro === "tour" && <Tour username={player.username} quests={game.quests} page={page} onFinish={finishIntro} replay={replay} />}
       <p className={`toast ${message ? "shown" : ""} ${message.startsWith("Level up") ? "level-up" : ""}`} role="status">{message}</p>
     </div>
   );

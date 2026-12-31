@@ -16,6 +16,8 @@ async function call(path, body) {
 export const api = {
   choices: () => call("choices"),
   open: () => call("open", { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  setUsername: (username) => call("username", { username }),
+  finishIntro: () => call("introduction/finish", {}),
   add: (quest) => call("quests", quest),
   setResult: (id, result) => call(`quests/${id}/result`, { result }),
   undo: (id) => call(`quests/${id}/undo`, {}),

@@ -1,0 +1,14 @@
+import pytest
+
+from rules.player import MAX_USERNAME_LENGTH, clean_username
+from rules.quests import NotAllowed
+
+
+def test_extra_spaces_are_removed():
+    assert clean_username("  Night   Owl ") == "Night Owl"
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * (MAX_USERNAME_LENGTH + 1)])
+def test_empty_and_long_usernames_are_refused(name):
+    with pytest.raises(NotAllowed):
+        clean_username(name)

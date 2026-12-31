@@ -26,6 +26,7 @@ from rules.balance import REWARDS, as_rank
 from rules.ledger import Entry
 from rules.levels import level_for, xp_to_reach, xp_until_next_level
 from rules.plans import Plan
+from rules.player import clean_username
 from rules.quests import NotAllowed, Quest, Result
 from rules.shop import ITEMS, Item
 
@@ -64,6 +65,10 @@ class SetResult(BaseModel):
     result: PlayerResult
 
 
+class SetUsername(BaseModel):
+    username: str
+
+
 class MoveQuest(BaseModel):
     date: date
 
@@ -95,6 +100,18 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
             create_repeating_quests(game, now)
             missed = quest_rules.settle_overdue(game.ledger, game.quests(), now)
             return describe(game, now, missed)
+
+    @app.post("/api/username")
+    def set_username(body: SetUsername) -> dict:
+        with store.open_game() as game:
+            game.save_username(clean_username(body.username))
+            return describe(game, clock())
+
+    @app.post("/api/introduction/finish")
+    def finish_introduction() -> dict:
+        with store.open_game() as game:
+            game.finish_introduction()
+            return describe(game, clock())
 
     @app.post("/api/quests")
     def add_quest(body: NewQuest) -> dict:
@@ -239,6 +256,7 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
             "xp_to_next": xp_until_next_level(xp),
             "best_streak": max(streaks.values(), default=0),
             **look,
+            **game.introduction,
         },
         "shop": [
             {**asdict(item), "owned": shop_rules.owns(game.ledger, item), "in_use": look[item.kind] == item.id}

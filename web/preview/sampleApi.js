@@ -19,12 +19,13 @@ const SHOP = [
 const pad = (number) => String(number).padStart(2, "0");
 const weekday = (date) => WEEK[new Date(`${date}T12:00:00`).getDay()];
 
-export function createSampleApi() {
+export function createSampleApi({ newPlayer }) {
   const now = new Date();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const everyDay = WEEK;
   const plans = {};
-  const look = { character: null, top: "hoodie" };
+  const look = { character: "man", top: "hoodie" };
+  const introduction = { username: newPlayer ? null : "Player One", intro_done: !newPlayer };
   let quests = [];
   let history = [];
   let nextId = 1;
@@ -46,13 +47,15 @@ export function createSampleApi() {
     quests.push({ id: `quest${nextId++}`, name, rating, date, start_time, plan_id: null, result: null });
   }
 
-  addPlan("Go to the gym", 2, everyDay, null, today, 6);
-  addPlan("Study for an hour", 3, everyDay, "19:00", today, 3);
-  addOnce("Work a shift", 4, today, "16:00");
-  addOnce("Do laundry", 1, today, null);
-  addOnce("Take an exam", 5, addDays(today, 4), "10:00");
-  record("start", "Before today", 340, 335);
-  ["Study for an hour", "Go to the gym", "Go to class"].forEach((name, index) => record(`old${index}`, `${name}: done`, [30, 20, 30][index], [15, 10, 15][index]));
+  if (!newPlayer) {
+    addPlan("Go to the gym", 2, everyDay, null, today, 6);
+    addPlan("Study for an hour", 3, everyDay, "19:00", today, 3);
+    addOnce("Work a shift", 4, today, "16:00");
+    addOnce("Do laundry", 1, today, null);
+    addOnce("Take an exam", 5, addDays(today, 4), "10:00");
+    record("start", "Before today", 340, 335);
+    ["Study for an hour", "Go to the gym", "Go to class"].forEach((name, index) => record(`old${index}`, `${name}: done`, [30, 20, 30][index], [15, 10, 15][index]));
+  }
 
   function state() {
     const total = (field) => history.reduce((sum, entry) => sum + entry[field], 0);
@@ -66,7 +69,7 @@ export function createSampleApi() {
     }));
     return {
       date: today, quests: shown.sort((a, b) => `${a.date}${a.start_time ?? "99"}`.localeCompare(`${b.date}${b.start_time ?? "99"}`)), history, just_missed: [],
-      player: { xp, coins: total("coins"), level, level_xp: xp - reached, level_size: size, xp_to_next: reached + size - xp, best_streak: Math.max(0, ...shown.map((quest) => quest.streak ?? 0)), ...look },
+      player: { xp, coins: total("coins"), level, level_xp: xp - reached, level_size: size, xp_to_next: reached + size - xp, best_streak: Math.max(0, ...shown.map((quest) => quest.streak ?? 0)), ...look, ...introduction },
       shop: SHOP.map((item) => ({ ...item, owned: !item.price || history.some((entry) => entry.key === `buy ${item.id}`), in_use: look[item.kind] === item.id })),
     };
   }
@@ -78,6 +81,8 @@ export function createSampleApi() {
   return {
     choices: async () => ({ activities: ACTIVITIES, ratings: RATINGS }),
     open: answer(() => {}),
+    setUsername: answer((username) => { introduction.username = username.trim(); }),
+    finishIntro: answer(() => { introduction.intro_done = true; }),
     add: answer(({ name, rating, date, start_time, repeat_days }) => (repeat_days.length ? addPlan(name, rating, repeat_days, start_time, date) : addOnce(name, rating, date, start_time))),
     setResult: answer((id, result) => {
       const quest = find(id), reward = RATINGS[quest.rating - 1];

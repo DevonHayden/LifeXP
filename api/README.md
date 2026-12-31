@@ -6,6 +6,8 @@ The Python server. It saves the game and asks `rules` what should happen.
 |---|---|
 | `GET /api/choices` | Default activities, and what each rating is worth |
 | `POST /api/open` | Saves the time zone and marks overdue quests as missed |
+| `POST /api/username` | Saves the player's `username` |
+| `POST /api/introduction/finish` | Remembers that the introduction is finished |
 | `POST /api/quests` | Adds a quest: `name`, `rating`, `date`, `start_time` or `null`, and `repeat_days` such as `["mon", "thu"]`, empty for one time |
 | `POST /api/quests/{id}/result` | `result` is `done` or `cancelled` |
 | `POST /api/quests/{id}/undo` | Takes the result back, until the deadline |

@@ -53,7 +53,7 @@ def test_a_new_player_starts_at_level_one_with_no_quests(client):
     assert state["quests"] == []
     assert state["player"] == {
         "xp": 0, "coins": 0, "level": 1, "level_xp": 0, "level_size": 100, "xp_to_next": 100,
-        "best_streak": 0, "character": None, "top": "hoodie",
+        "best_streak": 0, "character": "man", "top": "hoodie", "username": None, "intro_done": False,
     }
 
 
@@ -189,6 +189,17 @@ def test_a_game_saved_by_the_first_version_still_opens(clock, tmp_path):
         state = open_app(TestClient(create_app(Store(path), clock)))
     assert state["player"]["xp"] == 10
     assert state["quests"][0]["result"] == "done"
+    assert state["player"]["intro_done"] is True
+
+
+def test_the_introduction_is_remembered_after_a_restart(client, clock, database):
+    assert client.post("/api/username", json={"username": " Night  Owl "}).json()["player"]["username"] == "Night Owl"
+    assert client.post("/api/username", json={"username": " "}).status_code == 409
+    client.post("/api/introduction/finish")
+
+    restarted = TestClient(create_app(Store(database), clock))
+    player = restarted.post("/api/open", json=NEW_YORK).json()["player"]
+    assert (player["username"], player["intro_done"]) == ("Night Owl", True)
 
 
 def test_an_unknown_quest_is_not_found(client):

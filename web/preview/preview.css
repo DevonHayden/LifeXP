@@ -1,3 +1,4 @@
-.note { padding: 10px 20px; color: var(--soft); font-size: 14px; text-align: center; }
-@media (max-width: 700px) { .note { padding-bottom: 80px; } }
-@media (min-width: 1100px) { .note { position: fixed; right: 100px; top: 8px; z-index: 3; } }
+.note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 10px 20px; color: var(--soft); font-size: 14px; }
+.note button { min-height: 32px; padding: 0 12px; font-size: 14px; }
+@media (max-width: 700px) { .note { padding-bottom: 80px; } .intro + .note { padding-bottom: 10px; } }
+@media (min-width: 1100px) { .app + .note { position: fixed; right: 110px; top: 0; z-index: 3; height: 56px; padding: 0; } }

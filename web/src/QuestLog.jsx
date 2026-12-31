@@ -51,13 +51,13 @@ export default function QuestLog({ game, choices, busy, onAdd, ...actions }) {
             <button key={option} aria-pressed={view === option} onClick={() => setView(option)}>{option}</button>
           ))}
         </div>
-        <button className="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon name="plus" />Add a quest</button>
+        <button className="primary" data-tour="add" aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon name="plus" />Add a quest</button>
       </div>
       {adding && <AddQuest choices={choices} today={date} view={view} busy={busy} onAdd={add} onClose={() => setAdding(false)} />}
       {groups.map(([title, list]) => (
         <section key={title}><h3>{title}</h3>{cards(list)}</section>
       ))}
-      {!today.length && !adding && <p className="empty">{later.length ? "Nothing left for today." : "Your quest log is empty. Add something you do in a normal day."}</p>}
+      {!today.length && !adding && <p className="empty">{later.length ? "Nothing left today. Acceptable." : "No quests logged. Add one."}</p>}
       {[["Coming up", later], ["Yesterday", finished]].map(([title, list]) => list.length > 0 && (
         <details key={title}><summary>{title} <span>{list.length}</span></summary>{cards(list)}</details>
       ))}

@@ -28,7 +28,7 @@ export default function AddQuest({ choices, today, view, busy, onAdd, onClose })
   }
 
   return (
-    <form className="add" onSubmit={submit} aria-label="Add a quest">
+    <form className="add" data-tour="form" onSubmit={submit} aria-label="Add a quest">
       <label>
         Common activities
         <select autoFocus onChange={pick} defaultValue="">

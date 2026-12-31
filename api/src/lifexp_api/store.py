@@ -55,6 +55,12 @@ ALTER TABLE quests ADD COLUMN plan_id TEXT REFERENCES plans (id);
 ALTER TABLE player ADD COLUMN character TEXT;
 ALTER TABLE player ADD COLUMN top TEXT NOT NULL DEFAULT 'hoodie';
 """,
+    # Anyone with quests has already played, so they skip the introduction.
+    """
+ALTER TABLE player ADD COLUMN username TEXT;
+ALTER TABLE player ADD COLUMN intro_done INTEGER NOT NULL DEFAULT 0;
+UPDATE player SET intro_done = 1 WHERE EXISTS (SELECT 1 FROM quests);
+""",
 )
 
 
@@ -99,14 +105,26 @@ class Game:
         )
 
     @property
-    def look(self) -> dict[str, str | None]:
+    def look(self) -> dict[str, str]:
         """What the player uses for each kind of shop item."""
         row = self._connection.execute("SELECT character, top FROM player").fetchone()
-        return dict(row) if row else {"character": None, "top": "hoodie"}
+        return {"character": (row and row["character"]) or "man", "top": row["top"] if row else "hoodie"}
 
     def use_item(self, kind: str, item_id: str) -> None:
         column = {"character": "character", "top": "top"}[kind]
         self._connection.execute(f"UPDATE player SET {column} = ?", (item_id,))
+
+    @property
+    def introduction(self) -> dict[str, str | bool | None]:
+        """The username, and whether the player has finished the introduction."""
+        row = self._connection.execute("SELECT username, intro_done FROM player").fetchone()
+        return {"username": row and row["username"], "intro_done": bool(row and row["intro_done"])}
+
+    def save_username(self, username: str) -> None:
+        self._connection.execute("UPDATE player SET username = ?", (username,))
+
+    def finish_introduction(self) -> None:
+        self._connection.execute("UPDATE player SET intro_done = 1")
 
     def plans(self) -> list[Plan]:
         return [_as_plan(row) for row in self._connection.execute("SELECT * FROM plans")]

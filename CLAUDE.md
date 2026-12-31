@@ -7,6 +7,13 @@ should be able to explain every part.
   explains it in small pieces and plain words, assuming no Python experience.
 - The owner makes the design decisions. Offer options and a recommendation.
 
+## How LifeXP talks
+
+LifeXP speaks as a calm machine: short, flat, exact statements with a little dry
+confidence. "Complete quests. Gain XP." and "2 quests missed. −25 XP. Noted."
+It never threatens the player. Buttons, labels and error messages stay plain, so
+they're clear at a glance. Don't use names or quotes from films.
+
 ## Keeping the parts separate
 
 Each folder can be worked on by a different person or agent at the same time.

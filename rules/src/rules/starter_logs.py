@@ -46,11 +46,12 @@ STARTER_LOGS = (
         StarterQuest("Go for a walk", 1, ("tue", "thu", "sat")),
         StarterQuest("Get 8 hours of sleep", 2, EVERY_DAY),
     )),
-    StarterLog("Homekeeper", "Disorder detected. Correct it.", (
-        StarterQuest("Make your bed", 1, EVERY_DAY),
+    StarterLog("King of My Castle", "Disorder detected. Rule it.", (
+        StarterQuest("Cook a meal", 2, EVERY_DAY),
         StarterQuest("Do the dishes", 1, EVERY_DAY),
-        StarterQuest("Do laundry", 1, ("sun",)),
+        StarterQuest("Journal", 1, EVERY_DAY),
         StarterQuest("Clean your room", 2, ("sat",)),
+        StarterQuest("Fold clothes", 1, ("sun",)),
     )),
     StarterLog("Socialite", "Humans require contact. Schedule it.", (
         StarterQuest("Call family", 1, ("sun",)),

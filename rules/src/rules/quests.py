@@ -34,6 +34,7 @@ class Quest:
     date: date
     time_zone: str
     start_time: str | None = None
+    plan_id: str | None = None  # set when it came from a repeating plan
 
 
 def today_in(time_zone: str, now: datetime) -> date:
@@ -103,10 +104,12 @@ def undo(ledger: Ledger, quest: Quest, now: datetime) -> None:
         return
     if not can_undo(ledger, quest, now):
         raise NotAllowed("The time to change this quest has passed.")
+    # Otherwise undoing and finishing again would earn the same coins twice.
+    if ledger.total_coins < saved.coins:
+        raise NotAllowed("You already spent the coins from this quest.")
     # A quest missed in between may have used some of this XP, so stop at zero.
     xp = min(saved.xp, ledger.total_xp)
-    coins = min(saved.coins, ledger.total_coins)
-    ledger.add(Entry(_undo_key(saved.key), -xp, -coins, f"{quest.name}: undone"))
+    ledger.add(Entry(_undo_key(saved.key), -xp, -saved.coins, f"{quest.name}: undone"))
 
 
 def move(ledger: Ledger, quest: Quest, new_date: date, now: datetime) -> Quest:

@@ -5,11 +5,11 @@ with everything the screen needs to show.
 """
 
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -18,12 +18,16 @@ from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, Field
 
 from lifexp_api.store import Game, Store
+from rules import plans as plan_rules
 from rules import quests as quest_rules
+from rules import shop as shop_rules
 from rules.activities import DEFAULT_ACTIVITIES
 from rules.balance import REWARDS, as_rank
 from rules.ledger import Entry
 from rules.levels import level_for, xp_to_reach, xp_until_next_level
+from rules.plans import Plan
 from rules.quests import NotAllowed, Quest, Result
+from rules.shop import ITEMS, Item
 
 DATABASE_FILE = Path(__file__).resolve().parents[3] / "data" / "lifexp.db"
 HISTORY_LENGTH = 20
@@ -46,6 +50,7 @@ class NewQuest(BaseModel):
     rating: int = Field(ge=min(REWARDS), le=max(REWARDS))
     date: date
     start_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    repeat_days: list[Literal[plan_rules.DAYS]] = []
 
 
 class PlayerResult(StrEnum):
@@ -87,6 +92,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         now = clock()
         with store.open_game() as game:
             game.time_zone = body.time_zone
+            create_repeating_quests(game, now)
             missed = quest_rules.settle_overdue(game.ledger, game.quests(), now)
             return describe(game, now, missed)
 
@@ -94,8 +100,17 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     def add_quest(body: NewQuest) -> dict:
         now = clock()
         with store.open_game() as game:
-            quest = Quest(uuid4().hex, body.name, body.rating, body.date, game.time_zone, body.start_time)
-            game.save_quest(quest_rules.new_quest(quest, now))
+            quest = quest_rules.new_quest(
+                Quest(uuid4().hex, body.name, body.rating, body.date, game.time_zone, body.start_time), now
+            )
+            if body.repeat_days:
+                game.save_plan(plan_rules.new_plan(Plan(
+                    quest.id, quest.name, quest.rating, tuple(body.repeat_days), quest.date,
+                    quest.time_zone, quest.start_time,
+                )))
+                create_repeating_quests(game, now)
+            else:
+                game.add_quest(quest)
             return describe(game, now)
 
     @app.post("/api/quests/{quest_id}/result")
@@ -116,10 +131,55 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     def move(quest_id: str, body: MoveQuest) -> dict:
         now = clock()
         with store.open_game() as game:
-            game.save_quest(quest_rules.move(game.ledger, find(game, quest_id), body.date, now))
+            game.save_date(quest_rules.move(game.ledger, find(game, quest_id), body.date, now))
             return describe(game, now)
 
+    @app.post("/api/plans/{plan_id}/stop")
+    def stop_repeating(plan_id: str) -> dict:
+        """Keep today's quest and the history, and drop the open quests after today."""
+        now = clock()
+        with store.open_game() as game:
+            plan = next((plan for plan in game.plans() if plan.id == plan_id), None)
+            if plan is None:
+                raise HTTPException(404, "That repeating quest doesn't exist.")
+            today = quest_rules.today_in(game.time_zone, now)
+            game.save_plan(replace(plan, last_date=today))
+            for quest in game.quests():
+                if quest.plan_id == plan.id and quest.date > today and not quest_rules.outcome(game.ledger, quest):
+                    game.delete_quest(quest)
+            return describe(game, now)
+
+    @app.post("/api/shop/{item_id}/buy")
+    def buy(item_id: str) -> dict:
+        """Buy an item and start using it."""
+        with store.open_game() as game:
+            item = find_item(item_id)
+            shop_rules.buy(game.ledger, item)
+            game.use_item(item.kind, item.id)
+            return describe(game, clock())
+
+    @app.post("/api/shop/{item_id}/use")
+    def use(item_id: str) -> dict:
+        with store.open_game() as game:
+            item = find_item(item_id)
+            shop_rules.check_can_use(game.ledger, item)
+            game.use_item(item.kind, item.id)
+            return describe(game, clock())
+
     return app
+
+
+def create_repeating_quests(game: Game, now: datetime) -> None:
+    today = quest_rules.today_in(game.time_zone, now)
+    for plan in game.plans():
+        for quest in plan_rules.upcoming_quests(plan, today):
+            game.add_quest(quest)
+
+
+def find_item(item_id: str) -> Item:
+    if item_id not in ITEMS:
+        raise HTTPException(404, "That item isn't in the shop.")
+    return ITEMS[item_id]
 
 
 def find(game: Game, quest_id: str) -> Quest:
@@ -132,9 +192,19 @@ def find(game: Game, quest_id: str) -> Quest:
 def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
     """What the screens show: every open quest, recent results, XP and history."""
     today = quest_rules.today_in(game.time_zone, now)
+    results = {quest: quest_rules.outcome(game.ledger, quest) for quest in game.quests()}
+    plans = {plan.id: plan for plan in game.plans()}
+    streaks = {
+        plan_id: plan_rules.streak(
+            entry and entry.result
+            # Ids end in the planned date, so moving a quest doesn't change its place.
+            for quest, entry in sorted(results.items(), key=lambda item: item[0].id)
+            if quest.plan_id == plan_id
+        )
+        for plan_id in plans
+    }
     quests = []
-    for quest in game.quests():
-        entry = quest_rules.outcome(game.ledger, quest)
+    for quest, entry in results.items():
         if entry is not None and quest.date < today - timedelta(days=1):
             continue
         quests.append({
@@ -146,11 +216,15 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
             "rank": as_rank(quest.rating),
             **asdict(REWARDS[quest.rating]),
             "result": entry.result if entry else None,
+            "plan_id": quest.plan_id,
+            "days": plans[quest.plan_id].days if quest.plan_id else [],
+            "streak": streaks.get(quest.plan_id),
             "can_undo": quest_rules.can_undo(game.ledger, quest, now),
         })
 
     xp = game.ledger.total_xp
     level = level_for(xp)
+    look = game.look
     return {
         "date": today,
         "quests": quests,
@@ -163,7 +237,13 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
             "level_xp": xp - xp_to_reach(level),
             "level_size": xp_to_reach(level + 1) - xp_to_reach(level),
             "xp_to_next": xp_until_next_level(xp),
+            "best_streak": max(streaks.values(), default=0),
+            **look,
         },
+        "shop": [
+            {**asdict(item), "owned": shop_rules.owns(game.ledger, item), "in_use": look[item.kind] == item.id}
+            for item in ITEMS.values()
+        ],
     }
 
 

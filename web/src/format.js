@@ -18,3 +18,13 @@ export function formatDate(date, length = "long") {
 }
 
 export const signed = (number) => (number < 0 ? `−${-number}` : `+${number}`);
+
+export const DAYS = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
+
+export function formatDays(days) {
+  if (days.length === 7) return "Every day";
+  if (days.join() === "mon,tue,wed,thu,fri") return "Weekdays";
+  return DAYS.filter(([id]) => days.includes(id)).map(([, name]) => name).join(", ");
+}
+
+export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;

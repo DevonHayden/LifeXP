@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import AddQuest from "./AddQuest.jsx";
-import QuestRow from "./QuestRow.jsx";
-import { VIEWS } from "./Rating.jsx";
-import Scene from "./Scene.jsx";
+import Hero from "./Hero.jsx";
+import Icon, { Coin } from "./Icon.jsx";
+import QuestLog from "./QuestLog.jsx";
+import Shop from "./Shop.jsx";
 import { api as realApi } from "./api.js";
-import { formatDate, signed } from "./format.js";
+import { formatDate, formatDays, plural, signed } from "./format.js";
+
+const PAGES = [["home", "Home"], ["shop", "Shop"]];
 
 function resultMessage(before, after, quest, result) {
   if (after.player.level > before.player.level) return `Level up! You reached level ${after.player.level}.`;
-  if (result === "done") return `${quest.name} done: +${quest.xp_gained} XP and ${quest.coins} coins.`;
+  if (result === "done") return `${quest.name} done: +${quest.xp_gained} XP and ${plural(quest.coins, "coin")}.`;
   return `${quest.name} cancelled. You didn't lose any XP.`;
 }
 
@@ -17,14 +19,31 @@ function missedMessage(missed) {
   return `You missed ${missed.length === 1 ? "a quest" : `${missed.length} quests`}: ${xp ? `${signed(xp)} XP` : "no XP lost"}.`;
 }
 
+function History({ entries }) {
+  return (
+    <aside className="history">
+      <h2>Recent activity</h2>
+      {entries.length ? (
+        <ol>
+          {entries.slice(0, 12).map((entry) => (
+            <li key={entry.key}>
+              <span>{entry.reason}</span>
+              {entry.xp ? <b className={entry.xp < 0 ? "lost" : "won"}>{signed(entry.xp)} XP</b>
+                : entry.coins ? <b className="spent">{signed(entry.coins)} coins</b> : null}
+            </li>
+          ))}
+        </ol>
+      ) : <p>Every change to your XP and coins will show up here.</p>}
+    </aside>
+  );
+}
+
 export default function App({ api = realApi }) {
   const [game, setGame] = useState(null);
   const [choices, setChoices] = useState(null);
-  const [view, setView] = useState("Both");
+  const [page, setPage] = useState("home");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const list = useRef(null);
   const nextFocus = useRef(null);
 
   // Send one change, show the updated game, then say what happened.
@@ -61,118 +80,79 @@ export default function App({ api = realApi }) {
     return () => document.removeEventListener("visibilitychange", reopen);
   }, [api]);
 
+  // Messages leave after a while, so they don't cover the page.
+  useEffect(() => {
+    if (!message || !game) return;
+    const timer = setTimeout(() => setMessage(""), 7000);
+    return () => clearTimeout(timer);
+  }, [message, game]);
+
   // Buttons are off while saving, so put the keyboard back once they return.
   useEffect(() => {
     if (busy || !nextFocus.current) return;
-    list.current?.querySelector(`[data-quest="${nextFocus.current}"] button`)?.focus();
+    const card = document.querySelector(`[data-quest="${nextFocus.current}"]`);
+    const closed = card?.closest("details:not([open])");
+    (closed ? closed.querySelector("summary") : card?.querySelector("button:enabled"))?.focus();
     nextFocus.current = null;
   }, [busy]);
 
   if (!game || !choices) {
-    return <main><p className="message" role="status">{message || "Loading your quests"}</p></main>;
+    return <main className="loading"><p role="status">{message || "Loading your quests"}</p></main>;
   }
 
-  const { player, quests, history, date } = game;
-  const groups = [
-    { title: "Today", quests: quests.filter((quest) => quest.date <= date) },
-    { title: "Coming up", quests: quests.filter((quest) => quest.date > date) },
-  ];
-  const left = groups[0].quests.filter((quest) => !quest.result).length;
-
-  function handleKeys(event) {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (!step || event.target.tagName !== "BUTTON") return;
-    event.preventDefault();
-    const rows = [...list.current.querySelectorAll("[data-quest]")].filter((row) => row.querySelector("button"));
-    const current = rows.indexOf(event.target.closest("[data-quest]"));
-    rows[current + step]?.querySelector("button").focus();
+  function openPage(id) {
+    setPage(id);
+    window.scrollTo(0, 0);
   }
 
-  function setResult(quest, result) {
+  const { player } = game;
+  const today = game.quests.filter((quest) => quest.date === game.date && quest.result !== "cancelled");
+
+  function onQuest(quest, request, describe) {
     nextFocus.current = quest.id;
-    change(() => api.setResult(quest.id, result), (after) => resultMessage(game, after, quest, result));
+    return change(request, describe);
   }
 
-  function undo(quest) {
-    nextFocus.current = quest.id;
-    change(() => api.undo(quest.id), () => `${quest.name} is open again.`);
-  }
-
-  function move(quest, newDate) {
-    nextFocus.current = quest.id;
-    change(() => api.move(quest.id, newDate), () => `${quest.name} moved to ${formatDate(newDate)}.`);
-  }
-
-  async function add(quest) {
-    const added = await change(() => api.add(quest), () => `${quest.name} added for ${formatDate(quest.date)}.`);
-    if (added) setAdding(false);
-  }
+  const questActions = {
+    onAdd: (quest) => change(() => api.add(quest), () => (quest.repeat_days.length
+      ? `${quest.name} added. Repeats: ${formatDays(quest.repeat_days)}.`
+      : `${quest.name} added for ${formatDate(quest.date)}.`)),
+    onResult: (quest, result) => onQuest(quest, () => api.setResult(quest.id, result), (after) => resultMessage(game, after, quest, result)),
+    onUndo: (quest) => onQuest(quest, () => api.undo(quest.id), () => `${quest.name} is open again.`),
+    onMove: (quest, date) => onQuest(quest, () => api.move(quest.id, date), () => `${quest.name} moved to ${formatDate(date)}.`),
+    onStop: (quest) => onQuest(quest, () => api.stopRepeating(quest.plan_id), () => `${quest.name} won't repeat any more.`),
+  };
 
   return (
-    <main>
-      <header>
-        <Scene />
-        <section className="player" aria-label="Player">
-          <h1>Player One</h1>
-          <p className="level">Level <b>{player.level}</b></p>
-          <p className="coins"><span aria-hidden="true" /> {player.coins} coins</p>
-          <div className="bar" role="progressbar" aria-label="Progress to next level" aria-valuemin={0} aria-valuemax={player.level_size} aria-valuenow={player.level_xp}>
-            <span style={{ width: `${(100 * player.level_xp) / player.level_size}%` }} />
-          </div>
-          <p className="xp">{player.xp_to_next} XP to level {player.level + 1}</p>
-        </section>
-      </header>
+    <div className="app">
+      <nav aria-label="Pages">
+        <p className="logo">Life<b>XP</b></p>
+        {PAGES.map(([id, name]) => (
+          <button key={id} aria-current={page === id ? "page" : undefined} onClick={() => openPage(id)}><Icon name={id} />{name}</button>
+        ))}
+        <button disabled title="Coming in a later phase"><Icon name="friends" />Friends</button>
+      </nav>
 
-      <p className={message.startsWith("Level up") ? "message level-up" : "message"} role="status">
-        {message || (quests.length ? "Finish a quest to earn XP and coins." : "Add your first quest to start playing.")}
-      </p>
+      <main>
+        <header>
+          <h1>{page === "home" ? "Home" : "Shop"}</h1>
+          <p className="wallet"><Coin /> {player.coins}<span className="sr"> coins</span></p>
+        </header>
+        {page === "home" ? (
+          <>
+            <Hero player={player} busy={busy} done={today.filter((quest) => quest.result === "done").length} total={today.length}
+              onChoose={(id, name) => change(() => api.use(id), () => `${name} character chosen.`)} />
+            <QuestLog game={game} choices={choices} busy={busy} {...questActions} />
+          </>
+        ) : (
+          <Shop game={game} busy={busy}
+            onBuy={(item) => change(() => api.buy(item.id), () => `${item.name} is yours, and it's in use.`)}
+            onUse={(item) => change(() => api.use(item.id), () => `Now using: ${item.name}.`)} />
+        )}
+      </main>
 
-      <div className="columns">
-        <section ref={list} onKeyDown={handleKeys}>
-          <div className="heading">
-            <div>
-              <h2>{left ? `${left} ${left === 1 ? "quest" : "quests"} left today` : "Nothing left today"}</h2>
-              <p>{formatDate(date)}</p>
-            </div>
-            <div className="views" role="group" aria-label="Show ratings as">
-              {VIEWS.map((option) => (
-                <button key={option} aria-pressed={view === option} onClick={() => setView(option)}>{option}</button>
-              ))}
-            </div>
-          </div>
-
-          {adding
-            ? <AddQuest choices={choices} today={date} view={view} busy={busy} onAdd={add} onClose={() => setAdding(false)} />
-            : <button className="open-add" onClick={() => setAdding(true)}>Add a quest</button>}
-
-          {groups.filter((group) => group.quests.length).map((group) => (
-            <section key={group.title}>
-              <h2 className="group">{group.title}</h2>
-              <ul className="quests">
-                {group.quests.map((quest) => (
-                  <QuestRow key={`${quest.id} ${quest.date}`} quest={quest} today={date} view={view} busy={busy} onResult={setResult} onUndo={undo} onMove={move} />
-                ))}
-              </ul>
-            </section>
-          ))}
-          {quests.length > 1 && <p className="hint">↑ ↓ Select · Enter Confirm</p>}
-        </section>
-
-        <section className="history">
-          <h2>XP history</h2>
-          {history.length ? (
-            <ol>
-              {history.map((entry) => (
-                <li key={entry.key}>
-                  <span>{entry.reason}</span>
-                  <b className={entry.xp < 0 ? "lost" : ""}>{signed(entry.xp)}</b>
-                </li>
-              ))}
-            </ol>
-          ) : <p>Every change to your XP will show up here.</p>}
-          <p>Total <b>{player.xp} XP</b></p>
-        </section>
-      </div>
-    </main>
+      <History entries={game.history} />
+      <p className={`toast ${message ? "shown" : ""} ${message.startsWith("Level up") ? "level-up" : ""}`} role="status">{message}</p>
+    </div>
   );
 }

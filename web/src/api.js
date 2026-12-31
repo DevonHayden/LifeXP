@@ -19,5 +19,8 @@ export const api = {
   add: (quest) => call("quests", quest),
   setResult: (id, result) => call(`quests/${id}/result`, { result }),
   undo: (id) => call(`quests/${id}/undo`, {}),
+  stopRepeating: (planId) => call(`plans/${planId}/stop`, {}),
+  buy: (itemId) => call(`shop/${itemId}/buy`, {}),
+  use: (itemId) => call(`shop/${itemId}/use`, {}),
   move: (id, date) => call(`quests/${id}/move`, { date }),
 };

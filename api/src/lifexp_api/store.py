@@ -11,9 +11,13 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from rules.ledger import Entry, Ledger
+from rules.plans import Plan
 from rules.quests import Quest
 
-TABLES = """
+# Each step runs once on a saved game, in order. Never edit an old step: games that
+# already ran it won't run it again. Add a new one at the end.
+STEPS = (
+    """
 CREATE TABLE IF NOT EXISTS player (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     time_zone TEXT NOT NULL
@@ -35,7 +39,23 @@ CREATE TABLE IF NOT EXISTS ledger (
     result TEXT,
     created_at TEXT NOT NULL
 );
-"""
+""",
+    """
+CREATE TABLE plans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    days TEXT NOT NULL,
+    first_date TEXT NOT NULL,
+    time_zone TEXT NOT NULL,
+    start_time TEXT,
+    last_date TEXT
+);
+ALTER TABLE quests ADD COLUMN plan_id TEXT REFERENCES plans (id);
+ALTER TABLE player ADD COLUMN character TEXT;
+ALTER TABLE player ADD COLUMN top TEXT NOT NULL DEFAULT 'hoodie';
+""",
+)
 
 
 class SavedLedger(Ledger):
@@ -78,6 +98,28 @@ class Game:
             (name,),
         )
 
+    @property
+    def look(self) -> dict[str, str | None]:
+        """What the player uses for each kind of shop item."""
+        row = self._connection.execute("SELECT character, top FROM player").fetchone()
+        return dict(row) if row else {"character": None, "top": "hoodie"}
+
+    def use_item(self, kind: str, item_id: str) -> None:
+        column = {"character": "character", "top": "top"}[kind]
+        self._connection.execute(f"UPDATE player SET {column} = ?", (item_id,))
+
+    def plans(self) -> list[Plan]:
+        return [_as_plan(row) for row in self._connection.execute("SELECT * FROM plans")]
+
+    def save_plan(self, plan: Plan) -> None:
+        """Add the plan, or update its last date if it's already saved."""
+        self._connection.execute(
+            "INSERT INTO plans (id, name, rating, days, first_date, time_zone, start_time, last_date) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET last_date = excluded.last_date",
+            (plan.id, plan.name, plan.rating, ",".join(plan.days), plan.first_date.isoformat(),
+             plan.time_zone, plan.start_time, plan.last_date and plan.last_date.isoformat()),
+        )
+
     def quests(self) -> list[Quest]:
         """Every quest by date, then by time, with untimed quests last."""
         rows = self._connection.execute("SELECT * FROM quests ORDER BY date, start_time IS NULL, start_time, name")
@@ -87,13 +129,20 @@ class Game:
         row = self._connection.execute("SELECT * FROM quests WHERE id = ?", (quest_id,)).fetchone()
         return _as_quest(row) if row else None
 
-    def save_quest(self, quest: Quest) -> None:
-        """Add the quest, or update its date if it's already saved."""
+    def add_quest(self, quest: Quest) -> None:
+        """Save a new quest. One that's already saved stays as it is."""
         self._connection.execute(
-            "INSERT INTO quests (id, name, rating, date, time_zone, start_time) VALUES (?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT (id) DO UPDATE SET date = excluded.date",
-            (quest.id, quest.name, quest.rating, quest.date.isoformat(), quest.time_zone, quest.start_time),
+            "INSERT INTO quests (id, name, rating, date, time_zone, start_time, plan_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+            (quest.id, quest.name, quest.rating, quest.date.isoformat(), quest.time_zone,
+             quest.start_time, quest.plan_id),
         )
+
+    def save_date(self, quest: Quest) -> None:
+        self._connection.execute("UPDATE quests SET date = ? WHERE id = ?", (quest.date.isoformat(), quest.id))
+
+    def delete_quest(self, quest: Quest) -> None:
+        self._connection.execute("DELETE FROM quests WHERE id = ?", (quest.id,))
 
 
 class Store:
@@ -101,7 +150,9 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._path = path
         with self._connect() as connection:
-            connection.executescript(TABLES)
+            done = connection.execute("PRAGMA user_version").fetchone()[0]
+            for number, step in enumerate(STEPS[done:], start=done + 1):
+                connection.executescript(f"BEGIN; {step} PRAGMA user_version = {number}; COMMIT;")
 
     @contextmanager
     def open_game(self) -> Iterator[Game]:
@@ -130,3 +181,12 @@ class Store:
 
 def _as_quest(row: sqlite3.Row) -> Quest:
     return Quest(**{**dict(row), "date": date.fromisoformat(row["date"])})
+
+
+def _as_plan(row: sqlite3.Row) -> Plan:
+    return Plan(**{
+        **dict(row),
+        "days": tuple(row["days"].split(",")),
+        "first_date": date.fromisoformat(row["first_date"]),
+        "last_date": row["last_date"] and date.fromisoformat(row["last_date"]),
+    })

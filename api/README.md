@@ -6,12 +6,16 @@ The Python server. It saves the game and asks `rules` what should happen.
 |---|---|
 | `GET /api/choices` | Default activities, and what each rating is worth |
 | `POST /api/open` | Saves the time zone and marks overdue quests as missed |
-| `POST /api/quests` | Adds a quest: `name`, `rating`, `date`, `start_time` or `null` |
+| `POST /api/quests` | Adds a quest: `name`, `rating`, `date`, `start_time` or `null`, and `repeat_days` such as `["mon", "thu"]`, empty for one time |
 | `POST /api/quests/{id}/result` | `result` is `done` or `cancelled` |
 | `POST /api/quests/{id}/undo` | Takes the result back, until the deadline |
 | `POST /api/quests/{id}/move` | Gives an open quest a new `date` |
+| `POST /api/plans/{id}/stop` | Stops a quest repeating after today |
+| `POST /api/shop/{item}/buy` | Spends coins on an item and starts using it |
+| `POST /api/shop/{item}/use` | Switches to an item the player owns |
 
-Every `POST` answers with the whole updated game. Sending a result twice counts
+Every `POST` answers with the whole updated game: the quests, each with its streak
+if it repeats, the player, the shop and the latest history. Sending a result twice counts
 once. A change the rules refuse returns 409, with the reason in `detail`.
 
 There are no accounts yet, so the server only listens on the computer it runs on.

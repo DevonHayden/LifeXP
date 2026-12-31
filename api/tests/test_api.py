@@ -1,3 +1,4 @@
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -5,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lifexp_api.app import create_app
-from lifexp_api.store import Store
+from lifexp_api.store import STEPS, Store
 
 NEW_YORK = {"time_zone": "America/New_York"}
 
@@ -52,6 +53,7 @@ def test_a_new_player_starts_at_level_one_with_no_quests(client):
     assert state["quests"] == []
     assert state["player"] == {
         "xp": 0, "coins": 0, "level": 1, "level_xp": 0, "level_size": 100, "xp_to_next": 100,
+        "best_streak": 0, "character": None, "top": "hoodie",
     }
 
 
@@ -123,6 +125,70 @@ def test_the_player_cannot_choose_missed_or_an_unknown_time_zone(client):
     assert set_result(client, add(client), "missed").status_code == 422
     assert client.post("/api/open", json={"time_zone": "Mars/Base"}).status_code == 422
     assert client.post("/api/open", json={"time_zone": "../secret"}).status_code == 422
+
+
+def open_app(client):
+    return client.post("/api/open", json=NEW_YORK).json()
+
+
+def test_a_repeating_quest_builds_a_streak(client, clock):
+    add(client, name="Go to the gym", rating=2, repeat_days=["mon", "tue", "wed", "fri"])
+    for expected in (1, 2):
+        quest = next(quest for quest in open_app(client)["quests"] if quest["result"] is None)
+        state = set_result(client, quest).json()
+        assert state["player"]["best_streak"] == expected
+        clock.now += timedelta(days=1)
+    clock.now += timedelta(days=2)  # Wednesday's quest is now past its deadline
+    assert open_app(client)["player"]["best_streak"] == 0
+
+
+def test_opening_again_does_not_undo_a_move_or_copy_quests(client):
+    quest = add(client, repeat_days=["mon"])
+    client.post(f"/api/quests/{quest['id']}/move", json={"date": "2027-01-12"})
+    assert [quest["date"] for quest in open_app(client)["quests"]] == ["2027-01-12"]
+
+
+def test_being_away_for_a_month_only_misses_quests_already_created(client, clock):
+    add(client, rating=1, repeat_days=["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+    clock.now += timedelta(days=30)
+    state = open_app(client)
+    assert len(state["just_missed"]) == 7
+    assert state["quests"][0]["date"] == state["date"]
+
+
+def test_stopping_a_repeating_quest_keeps_today(client, clock):
+    quest = add(client, repeat_days=["mon", "wed"])
+    state = client.post(f"/api/plans/{quest['plan_id']}/stop").json()
+    assert [quest["date"] for quest in state["quests"]] == ["2027-01-11"]
+    clock.now += timedelta(days=1)
+    assert [quest["date"] for quest in open_app(client)["quests"]] == ["2027-01-11"]
+
+
+def test_buying_a_shirt_wears_it(client):
+    refused = client.post("/api/shop/tee/buy")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "You need 60 more coins for that.")
+    for name in ("Exam 1", "Exam 2"):
+        set_result(client, add(client, name=name, rating=5))
+    player = client.post("/api/shop/tee/buy").json()["player"]
+    assert (player["top"], player["coins"], player["xp"]) == ("tee", 0, 120)
+    assert client.post("/api/shop/hoodie/use").json()["player"]["top"] == "hoodie"
+    assert client.post("/api/shop/wolf/use").status_code == 409
+    assert client.post("/api/shop/crown/buy").status_code == 404
+
+
+def test_a_game_saved_by_the_first_version_still_opens(clock, tmp_path):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(STEPS[0] + """
+        INSERT INTO player VALUES (1, 'America/New_York');
+        INSERT INTO quests VALUES ('a', 'Do laundry', 1, '2027-01-11', 'America/New_York', NULL);
+        INSERT INTO ledger VALUES (1, 'quest:a:1', 10, 5, 'Do laundry: done', 'done', '2027-01-11');
+    """)
+    old.close()
+    for _ in range(2):  # the second start must not run the steps again
+        state = open_app(TestClient(create_app(Store(path), clock)))
+    assert state["player"]["xp"] == 10
+    assert state["quests"][0]["result"] == "done"
 
 
 def test_an_unknown_quest_is_not_found(client):

@@ -378,12 +378,32 @@ def describe(game: Game, now: datetime, missed: list[Entry] = ()) -> dict:
     }
 
 
-def start() -> FastAPI:
-    """What `python tools/dev.py start` runs, and what runs online.
+def database_address() -> str | None:
+    """Where the online database is, or None on your own computer.
 
-    Online, DATABASE_URL holds the address of the Postgres database.
+    Vercel can put a prefix in front of the name when it connects a database.
     """
-    address = os.environ.get("DATABASE_URL")
+    if not os.environ.get("VERCEL"):
+        return os.environ.get("DATABASE_URL")
+    names = ["DATABASE_URL", *sorted(name for name in os.environ if name.endswith(("_DATABASE_URL", "POSTGRES_URL")))]
+    return next((os.environ[name] for name in names if os.environ.get(name)), None)
+
+
+def without_a_database() -> FastAPI:
+    """Answers every call with what's missing, so the page can say it."""
+    app = FastAPI(title="LifeXP")
+
+    @app.api_route("/{path:path}", methods=["GET", "POST"])
+    def explain(path: str) -> JSONResponse:
+        return JSONResponse({"detail": "LifeXP is online, but it has no database yet. "
+                             "In Vercel, connect Neon under Storage, then redeploy."}, status_code=503)
+
+    return app
+
+
+def start() -> FastAPI:
+    """What `python tools/dev.py start` runs, and what runs online."""
+    address = database_address()
     if os.environ.get("VERCEL") and not address:
-        raise RuntimeError("Connect a database first, so DATABASE_URL is set. The steps are in hosting/README.md.")
+        return without_a_database()
     return create_app(Store(address or DATABASE_FILE), lambda: datetime.now(timezone.utc), online=bool(address))

@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lifexp_api import store
-from lifexp_api.app import create_app
+from lifexp_api.app import create_app, database_address, start
 from lifexp_api.store import STEPS, Store
 
 NEW_YORK = {"time_zone": "America/New_York"}
@@ -357,3 +357,14 @@ def test_the_online_cookie_needs_a_secure_connection(clock, database):
     online = TestClient(create_app(Store(database), clock, online=True), base_url="https://testserver")
     cookie = online.post("/api/account", json=OWL).headers["set-cookie"]
     assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
+
+
+def test_online_without_a_database_says_what_is_missing(monkeypatch):
+    for name in list(os.environ):
+        if name.endswith(("DATABASE_URL", "POSTGRES_URL")):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("VERCEL", "1")
+    answer = TestClient(start()).post("/api/open", json=NEW_YORK)
+    assert (answer.status_code, "Neon" in answer.json()["detail"]) == (503, True)
+    monkeypatch.setenv("STORAGE_DATABASE_URL", "postgresql://here")
+    assert database_address() == "postgresql://here"
